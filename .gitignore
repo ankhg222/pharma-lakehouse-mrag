@@ -1,0 +1,77 @@
+# Environments & virtualenvs
+.venv/
+venv/
+ENV/
+env/
+.env
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+
+# IDE & Editor settings
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Large model weights / checkpoints (Git cannot track > 100MB)
+bge-m3-med-vi/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+
+# Docker local volumes
+docker_volumes/
+!docker_volumes/**/.gitkeep
+
+# Archive / Zip files
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+
+# Heavy image collections & crops
+data/page_images/
+image_pipeline/split_half_pages/
+image_pipeline/enhanced_pages_filtered/
+surya_layout/crops/
+surya_layout/*.jsonl
+pipeline_xu_ly_va_danh_gia_anh/crops_*/
+pipeline_xu_ly_va_danh_gia_anh/duoc_thu_page_images/
+pipeline_xu_ly_va_danh_gia_anh/sach_goc_pdf/
+
+# Heavy Lakehouse raw data caches & PDF files
+*.pdf
+docs/references/
+presentations/
+data/bronze/
+data/silver/
+data/gold/
+data/ocr_results.json
+data/finetune_data_large.json
+dwh_RAG/
+
+# Scrapers data caches (only keep scraper .py code)
+src/scrapers/**/bronze/
+src/scrapers/**/silver/
+src/scrapers/**/gold/
+src/scrapers/**/*.json
+src/scrapers/**/*.png
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+/step3_finetune_kaggle.ipynb
+
+# Generated annotated & stitched pages cache
+image_pipeline/annotated_pages/
+image_pipeline/stitched_pages/
+
+# Microsoft Office temporary lock files
+~$*
+
