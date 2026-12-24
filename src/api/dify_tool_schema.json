@@ -1,0 +1,880 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Multimodal Medical RAG API Gateway",
+    "description": "Cổng giao tiếp chuẩn REST API tích hợp Qdrant, Neo4j, MinIO/Local Images với Dify AI Workflow.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/reconnect": {
+      "get": {
+        "summary": "Reconnect",
+        "operationId": "reconnect_reconnect_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Kiểm tra trạng thái kết nối các tầng DB",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retrieve/text": {
+      "post": {
+        "summary": "Dify Tool: Tìm kiếm văn bản Dược thư",
+        "description": "Truy xuất Top-K đoạn văn bản lâm sàng sạch từ Qdrant/Lakehouse Parquet.\nPhục vụ node 'Knowledge Retrieval' hoặc 'Custom HTTP Tool' trên Dify.",
+        "operationId": "retrieve_text_api_v1_retrieve_text_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextQueryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retrieve/graph": {
+      "post": {
+        "summary": "Dify Tool: Tra cứu Đồ thị Tri thức Neo4j",
+        "description": "Tra cứu mối liên kết y khoa: Chống chỉ định (Contraindications) và Tương tác thuốc (Drug Interactions).\nGiúp LLM triệt tiêu hoàn toàn ảo giác (Faithfulness = 100%).",
+        "operationId": "retrieve_graph_api_v1_retrieve_graph_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphQueryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retrieve/image": {
+      "post": {
+        "summary": "Dify Tool: Lấy ảnh bảng liều / sơ đồ Dược thư",
+        "description": "BẢN GHÉP THÔNG MINH (SMART STITCHED COMPOSITE):\nTự động ghép Tiêu đề + Cột 1 (trái) + Cột 2 (phải) thành 1 TẤM ẢNH DUY NHẤT\nchuẩn bố cục báo chí 2 cột, chữ to nét căng, loại bỏ hoàn toàn viền scan đen mờ.",
+        "operationId": "retrieve_image_api_v1_retrieve_image_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageQueryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/retrieve/hybrid-all": {
+      "post": {
+        "summary": "Dify All-in-One: Hợp nhất Text + Graph + Image",
+        "description": "ENDPOINT TỐI ƯU NHẤT CHO DIFY:\nChỉ cần 1 node HTTP Request trên Dify Workflow là nạp đủ toàn bộ tri thức:\n- Text context sạch từ Lakehouse.\n- Cảnh báo an toàn (Safety Alert) từ Neo4j Graph.\n- Link ảnh bảng liều để Dify tự động render ảnh vào câu trả lời.",
+        "operationId": "retrieve_hybrid_all_api_v1_retrieve_hybrid_all_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnifiedQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnifiedQueryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dspy/route": {
+      "post": {
+        "summary": "DSPy Hybrid Router (Regex Fast-Path + DSPy Few-Shot Fallback)",
+        "description": "Phân loại ý định 2 tầng: Câu tiếng Việt có dấu đi Regex (<0.05ms); câu không dấu/lỗi gõ tự động chuyển DSPy Few-Shot.",
+        "operationId": "dspy_route_intent_api_v1_dspy_route_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DSPyRouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DSPyRouteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dspy/answer": {
+      "post": {
+        "summary": "DSPy End-to-End Grounded Answer kèm kiểm định Faithfulness",
+        "description": "Thực thi trọn luồng: Hybrid Router -> Qdrant + Neo4j + MinIO Bounding Box -> DSPy Grounded Answer -> Chấm Faithfulness.",
+        "operationId": "dspy_grounded_answer_api_v1_dspy_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DSPyAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DSPyAnswerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClinicalFact": {
+        "properties": {
+          "fact_type": {
+            "type": "string",
+            "title": "Fact Type",
+            "description": "Loại tri thức: 'INTERACTION', 'CONTRAINDICATION', 'DOSAGE'"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "relation": {
+            "type": "string",
+            "title": "Relation"
+          },
+          "object": {
+            "type": "string",
+            "title": "Object"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "default": "HIGH"
+          },
+          "clinical_evidence": {
+            "type": "string",
+            "title": "Clinical Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fact_type",
+          "subject",
+          "relation",
+          "object",
+          "clinical_evidence"
+        ],
+        "title": "ClinicalFact"
+      },
+      "DSPyAnswerRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Câu hỏi dược phẩm cần tổng hợp câu trả lời có kiểm định Faithfulness."
+          },
+          "top_k_text": {
+            "type": "integer",
+            "title": "Top K Text",
+            "description": "Số đoạn văn bản sạch trích xuất từ Lakehouse/Qdrant.",
+            "default": 3
+          },
+          "top_k_images": {
+            "type": "integer",
+            "title": "Top K Images",
+            "description": "Số ảnh bảng biểu Dược thư đính kèm.",
+            "default": 1
+          },
+          "force_dspy_router": {
+            "type": "boolean",
+            "title": "Force Dspy Router",
+            "description": "Bắt buộc dùng DSPy cho bước phân loại ý định.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "DSPyAnswerRequest"
+      },
+      "DSPyAnswerResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "intent": {
+            "type": "string",
+            "title": "Intent"
+          },
+          "route_engine": {
+            "type": "string",
+            "title": "Route Engine"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "faithfulness_score": {
+            "type": "number",
+            "title": "Faithfulness Score"
+          },
+          "citation_grounding": {
+            "type": "number",
+            "title": "Citation Grounding"
+          },
+          "dosage_grounding": {
+            "type": "number",
+            "title": "Dosage Grounding"
+          },
+          "safety_alert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Alert"
+          },
+          "referenced_images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageResult"
+            },
+            "type": "array",
+            "title": "Referenced Images",
+            "default": []
+          },
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Citations",
+            "default": []
+          },
+          "model_used": {
+            "type": "string",
+            "title": "Model Used"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "intent",
+          "route_engine",
+          "answer",
+          "faithfulness_score",
+          "citation_grounding",
+          "dosage_grounding",
+          "model_used",
+          "latency_ms"
+        ],
+        "title": "DSPyAnswerResponse"
+      },
+      "DSPyRouteRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Câu hỏi lâm sàng cần phân loại ý định (hỗ trợ cả không dấu/lỗi gõ)."
+          },
+          "force_dspy": {
+            "type": "boolean",
+            "title": "Force Dspy",
+            "description": "True = bắt buộc gọi DSPy Few-Shot; False = dùng kiến trúc lai Regex Fast-Path + DSPy Fallback.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "DSPyRouteRequest"
+      },
+      "DSPyRouteResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "intent": {
+            "type": "string",
+            "title": "Intent"
+          },
+          "route_engine": {
+            "type": "string",
+            "title": "Route Engine"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "intent",
+          "route_engine",
+          "latency_ms"
+        ],
+        "title": "DSPyRouteResponse"
+      },
+      "GraphQueryRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Câu hỏi tra cứu tương tác thuốc hoặc chống chỉ định."
+          },
+          "drug_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drug Name",
+            "description": "Tên thuốc/hoạt chất cụ thể nếu đã bóc tách."
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "GraphQueryRequest"
+      },
+      "GraphQueryResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "entities_detected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Entities Detected"
+          },
+          "facts_found": {
+            "items": {
+              "$ref": "#/components/schemas/ClinicalFact"
+            },
+            "type": "array",
+            "title": "Facts Found"
+          },
+          "warning_flag": {
+            "type": "boolean",
+            "title": "Warning Flag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "entities_detected",
+          "facts_found",
+          "warning_flag"
+        ],
+        "title": "GraphQueryResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ImageQueryRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Nội dung cần tìm bảng biểu hoặc sơ đồ điều trị."
+          },
+          "top_k": {
+            "type": "integer",
+            "title": "Top K",
+            "description": "Số lượng ảnh Macro Crops cần lấy.",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "ImageQueryRequest"
+      },
+      "ImageQueryResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "total_images": {
+            "type": "integer",
+            "title": "Total Images"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageResult"
+            },
+            "type": "array",
+            "title": "Images"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "total_images",
+          "images"
+        ],
+        "title": "ImageQueryResponse"
+      },
+      "ImageResult": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "title": "Image Id"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url"
+          },
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_id",
+          "image_url",
+          "page_number",
+          "caption",
+          "score"
+        ],
+        "title": "ImageResult"
+      },
+      "TextChunkResult": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "drug_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drug Name"
+          },
+          "source_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Title"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "content",
+          "score"
+        ],
+        "title": "TextChunkResult"
+      },
+      "TextQueryRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Câu hỏi lâm sàng hoặc từ khóa tra cứu y khoa."
+          },
+          "top_k": {
+            "type": "integer",
+            "title": "Top K",
+            "description": "Số lượng đoạn văn bản cần lấy về.",
+            "default": 5
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "description": "Chế độ tìm kiếm: 'routed', 'hybrid', 'dense', 'lexical'.",
+            "default": "routed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "TextQueryRequest"
+      },
+      "TextQueryResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "mode_used": {
+            "type": "string",
+            "title": "Mode Used"
+          },
+          "total_results": {
+            "type": "integer",
+            "title": "Total Results"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TextChunkResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "mode_used",
+          "total_results",
+          "results"
+        ],
+        "title": "TextQueryResponse"
+      },
+      "UnifiedQueryRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Câu hỏi của bệnh nhân hoặc bác sĩ lâm sàng."
+          },
+          "top_k_text": {
+            "type": "integer",
+            "title": "Top K Text",
+            "description": "Số lượng đoạn văn bản.",
+            "default": 5
+          },
+          "top_k_images": {
+            "type": "integer",
+            "title": "Top K Images",
+            "description": "Số lượng ảnh minh chứng toàn trang kèm Bounding Box (khuyên dùng 1 ảnh).",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "UnifiedQueryRequest"
+      },
+      "UnifiedQueryResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "safety_alert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Alert"
+          },
+          "formatted_context": {
+            "type": "string",
+            "title": "Formatted Context"
+          },
+          "clinical_facts": {
+            "items": {
+              "$ref": "#/components/schemas/ClinicalFact"
+            },
+            "type": "array",
+            "title": "Clinical Facts"
+          },
+          "referenced_images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageResult"
+            },
+            "type": "array",
+            "title": "Referenced Images"
+          },
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "formatted_context",
+          "clinical_facts",
+          "referenced_images",
+          "citations"
+        ],
+        "title": "UnifiedQueryResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://host.docker.internal:8001",
+      "description": "MRAG FastAPI Gateway (Host Windows)"
+    }
+  ]
+}

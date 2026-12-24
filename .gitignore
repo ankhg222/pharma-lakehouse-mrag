@@ -75,3 +75,6 @@ image_pipeline/stitched_pages/
 # Microsoft Office temporary lock files
 ~$*
 
+# Local GGUF weights & generated DPO JSONL
+*.gguf
+finetune_dpo/*.jsonl
