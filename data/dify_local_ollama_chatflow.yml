@@ -1,0 +1,442 @@
+app:
+  description: Bản chạy 100% Local Offline (Ollama qwen2.5:3b + FastAPI Gateway +
+    Qdrant + Neo4j + MinIO), không cần API key hay Internet.
+  icon: 🏥
+  icon_background: '#ECFDF5'
+  icon_type: emoji
+  mode: advanced-chat
+  name: Trợ lý Dược phẩm Multimodal (100% Local - Ollama)
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/ollama:1.0.4@5d39c30ea84ce4137df99ef33f4f9d74497c8f4e5605d17b47a553a33b194486
+    version: null
+kind: app
+version: 0.7.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      allowed_file_types: []
+      allowed_file_upload_methods:
+      - remote_url
+      - local_file
+      enabled: false
+      number_limits: 3
+    opening_statement: Xin chào! Đây là phiên bản Trợ lý Dược phẩm Multimodal chạy
+      100% Local Offline (Ollama qwen2.5:3b + Data Lakehouse + Neo4j + Kho ảnh Dược
+      thư). Bạn cần tra cứu thuốc nào hôm nay?
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - Paracetamol có những chống chỉ định và tương tác thuốc nguy hiểm nào?
+    - Liều dùng Amoxicillin cho người lớn và trẻ em như thế nào?
+    - paracetamol uong chung voi warfarin co sao khong
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        sourceType: start
+        targetType: http-request
+      id: start-source-http_rag-target
+      source: start_node
+      sourceHandle: source
+      target: http_rag
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: http-request
+        targetType: code
+      id: http_rag-source-parse_ctx-target
+      source: http_rag
+      sourceHandle: source
+      target: parse_ctx
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: llm
+        targetType: answer
+      id: llm_local-source-answer_node-target
+      source: llm_local
+      sourceHandle: source
+      target: answer_node
+      targetHandle: target
+      type: custom
+    - id: parse_ctx-source-crag_gate-target
+      source: parse_ctx
+      sourceHandle: source
+      target: crag_gate
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        sourceType: code
+        targetType: if-else
+    - id: crag_gate-true-llm_local-target
+      source: crag_gate
+      sourceHandle: 'true'
+      target: llm_local
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        sourceType: if-else
+        targetType: llm
+    - id: crag_gate-false-refusal_answer-target
+      source: crag_gate
+      sourceHandle: 'false'
+      target: refusal_answer
+      targetHandle: target
+      type: custom
+      zIndex: 0
+      data:
+        isInIteration: false
+        sourceType: if-else
+        targetType: answer
+    nodes:
+    - data:
+        desc: Nhận câu hỏi dược phẩm từ người dùng
+        selected: false
+        title: Start
+        type: start
+        variables: []
+      height: 54
+      id: start_node
+      position:
+        x: 60
+        y: 260
+      positionAbsolute:
+        x: 60
+        y: 260
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 220
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data:
+          - id: body-json-1
+            key: ''
+            type: text
+            value: "{\"query\": \"{{#parse_ctx.effective_query#}}\", \"top_k_text\": 3, \"top_k_images\"\
+              : 1,\n  \"conversation_id\": \"{{#sys.conversation_id#}}\"\n}"
+          type: json
+        desc: Gọi trực tiếp FastAPI Gateway local (Qdrant + Neo4j + Ảnh BBox)
+        headers: Content-Type:application/json
+        method: post
+        params: ''
+        retry_config:
+          max_retries: 1
+          retry_enabled: true
+          retry_interval: 500
+        selected: false
+        timeout:
+          connect: 15
+          read: 60
+          write: 15
+        title: Truy xuất Hybrid Lakehouse (Local 8001)
+        type: http-request
+        url: http://host.docker.internal:8001/api/v1/retrieve/hybrid-all
+        variables: []
+      height: 118
+      id: http_rag
+      position:
+        x: 330
+        y: 240
+      positionAbsolute:
+        x: 330
+        y: 240
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        code: "import json\n\ndef main(raw_body: str) -> dict:\n    try:\n       \
+          \ d = json.loads(raw_body or \"{}\")\n    except Exception:\n        return\
+          \ {\n            \"crag_status\": \"INCORRECT\",\n            \"refusal_message\"\
+          : \"Xin lỗi, hệ thống tạm thời không đọc được dữ liệu truy xuất. Vui lòng\
+          \ thử lại.\",\n            \"clean_context\": \"\",\n            \"footer_md\"\
+          : \"\",\n            \"partial_banner\": \"\",\n        }\n\n    crag_status\
+          \ = (d.get(\"crag_status\") or \"CORRECT\").strip().upper()\n    refusal_message\
+          \ = (d.get(\"refusal_message\") or \"\").strip()\n    if crag_status !=\
+          \ \"CORRECT\":\n        if not refusal_message:\n            refusal_message\
+          \ = (\n                \"Xin lỗi, tôi là Trợ lý tra cứu thông tin dược phẩm\
+          \ từ Dược thư Quốc gia Việt Nam. \"\n                \"Hệ thống không tìm\
+          \ thấy dữ liệu phù hợp với truy vấn của bạn.\"\n            )\n        return\
+          \ {\n            \"crag_status\": crag_status,\n            \"refusal_message\"\
+          : refusal_message,\n            \"clean_context\": \"\",\n            \"\
+          footer_md\": \"\",\n            \"partial_banner\": \"\",\n        }\n\n\
+          \    safety = (d.get(\"safety_alert\") or \"\").strip()\n    ctx = (d.get(\"\
+          formatted_context\") or \"\").strip()\n    if len(ctx) > 4500:\n       \
+          \ ctx = ctx[:4500] + \"\\n...\"\n    clean_parts = []\n    if ctx:\n   \
+          \     clean_parts.append(ctx)\n    if safety:\n        clean_parts.append(f\"\
+          CẢNH BÁO AN TOÀN TỪ NEO4J (ƯU TIÊN CAO NHẤT):\\n{safety}\")\n    clean_context\
+          \ = \"\\n\\n\".join(clean_parts)\n\n    citations = d.get(\"citations\"\
+          ) or []\n    images = d.get(\"referenced_images\") or []\n\n    sec4_lines\
+          \ = [\"### 4. Nguồn trích dẫn & Link đối soát\"]\n    for c in citations:\n\
+          \        sec4_lines.append(f\"- {c}\")\n    for img in images:\n       \
+          \ pg = img.get(\"page_number\", \"\")\n        url = (img.get(\"image_url\"\
+          ) or \"\").replace(\"localhost:8000\", \"localhost:8001\")\n        if url:\n\
+          \            sec4_lines.append(f\"- **Ảnh scan gốc Dược thư:** [Trang Dược\
+          \ thư số {pg}]({url})\")\n\n    sec5_lines = []\n    if images:\n      \
+          \  sec5_lines.append(\"### 5. Minh chứng Dược thư gốc (Đã khoanh đỏ vùng\
+          \ trích xuất)\")\n        for img in images:\n            url = (img.get(\"\
+          image_url\") or \"\").replace(\"localhost:8000\", \"localhost:8001\")\n\
+          \            pg = img.get(\"page_number\", \"\")\n            cap = img.get(\"\
+          caption\", \"\")\n            if url:\n                sec5_lines.append(f\"\
+          ![Minh chứng Dược thư Trang {pg}]({url})\")\n                if cap:\n \
+          \                   sec5_lines.append(f\"*Ghi chú:* {cap}\")\n\n    disclaimer\
+          \ = (\n        \"\\n\\n> **KHUYẾN CÁO LÂM SÀNG:** Thông tin trên được trích\
+          \ xuất tự động từ Dược thư Quốc gia Việt Nam \"\n        \"và hệ thống Data\
+          \ Lakehouse (phiên bản chạy 100% Local). Người bệnh cần tham khảo ý kiến\
+          \ Bác sĩ hoặc \"\n        \"Dược sĩ trước khi sử dụng thuốc.\"\n    )\n\n\
+          \    footer_parts = [\"\\n\".join(sec4_lines)]\n    if sec5_lines:\n   \
+          \     footer_parts.append(\"\\n\".join(sec5_lines))\n    footer_md = \"\\\
+          n\\n\".join(footer_parts) + disclaimer\n    return {\n        \"crag_status\"\
+          : \"CORRECT\",\n        \"refusal_message\": \"\",\n        \"clean_context\"\
+          : clean_context,\n        \"footer_md\": footer_md,\n        \"partial_banner\"\
+          : ((d.get(\"partial_warning\") or \"\").strip() + \"\\n\\n\") if d.get(\"\
+          partial_warning\") else \"\",\n        \"effective_query\": (d.get(\"sanitized_query\") or d.get(\"query\") or \"\"),\n    }\n"
+        code_language: python3
+        desc: Tách ngữ cảnh sạch cho qwen2.5:3b và dựng chuẩn Mục 4, 5 + Ảnh BBox
+        outputs:
+          crag_status:
+            children: null
+            type: string
+          refusal_message:
+            children: null
+            type: string
+          clean_context:
+            children: null
+            type: string
+          footer_md:
+            children: null
+            type: string
+          partial_banner:
+            children: null
+            type: string
+          effective_query:
+            children: null
+            type: string
+        selected: false
+        title: Chuẩn hóa Ngữ cảnh & Nguồn trích dẫn
+        type: code
+        variables:
+        - value_selector:
+          - http_rag
+          - body
+          variable: raw_body
+      height: 98
+      id: parse_ctx
+      position:
+        x: 620
+        y: 250
+      positionAbsolute:
+        x: 620
+        y: 250
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        desc: Tổng hợp Mục 1-3 bám ngữ cảnh bằng Ollama qwen2.5:3b cục bộ
+        model:
+          completion_params:
+            max_tokens: 900
+            repeat_penalty: 1.18
+            temperature: 0.2
+          mode: chat
+          name: pharma-qwen2.5:3b
+          provider: langgenius/ollama/ollama
+        prompt_template:
+        - id: sys-prompt-local
+          role: system
+          text: 'Bạn là Trợ lý Dược phẩm Đa phương thức của Hệ thống Data Lakehouse
+            Dược thư Quốc gia Việt Nam.
+
+
+            QUY TẮC BẮT BUỘC:
+
+            1. CHỈ sử dụng dữ liệu trong phần Ngữ cảnh được cung cấp. TUYỆT ĐỐI KHÔNG
+            bịa liều dùng hay thông tin ngoài ngữ cảnh. KHÔNG lặp lại cùng một ý nhiều
+            lần.
+
+            2. CHỈ viết đúng 3 mục dưới đây bằng tiếng Việt rõ ràng, mạch lạc (KHÔNG
+            tự viết mục 4, mục 5 hay link ảnh vì hệ thống sẽ tự ghép ngay bên dưới):
+
+
+            ### 1. Tên thuốc & Hoạt chất
+
+            - Nêu rõ hoạt chất chính, nhóm dược lý và đối soát biệt dược (nếu có trong
+            ngữ cảnh).
+
+
+            ### 2. Chỉ định, Liều dùng & Chống chỉ định
+
+            - Nêu ngắn gọn chỉ định, liều dùng (giữ nguyên con số/đơn vị từ nguồn)
+            và các chống chỉ định quan trọng (ưu tiên cảnh báo từ Neo4j và Dược thư).
+
+
+            ### 3. Tương tác thuốc & Cảnh báo an toàn
+
+            - Liệt kê gọn các tương tác thuốc nguy hiểm và lưu ý an toàn (mỗi tương
+            tác 1 gạch đầu dòng, KHÔNG lặp lại ý giống nhau).
+
+            3. Nếu ngữ cảnh có mục [CẢNH BÁO TỪ CHỐI TỪNG PHẦN - PARTIAL ABSTENTION],
+            BẮT BUỘC mở đầu bằng thông báo rõ tên thuốc lạ không có trong Dược thư
+            Quốc gia (từ chối suy đoán), sau đó chỉ trả lời phần thuốc thật có trong
+            ngữ cảnh.'
+        - id: user-prompt-local
+          role: user
+          text: 'Ngữ cảnh truy xuất từ Dược thư Quốc gia & Neo4j:
+
+            {{#parse_ctx.clean_context#}}
+
+
+            Câu hỏi của người dùng:
+
+            {{#parse_ctx.effective_query#}}'
+        selected: false
+        title: LLM Local (Ollama qwen2.5:3b)
+        type: llm
+        variables: []
+        vision:
+          enabled: false
+      height: 118
+      id: llm_local
+      position:
+        x: 1200
+        y: 150
+      positionAbsolute:
+        x: 1200
+        y: 150
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - data:
+        answer: '{{#parse_ctx.partial_banner#}}{{#llm_local.text#}}
+
+
+          {{#parse_ctx.footer_md#}}'
+        desc: Ghép Mục 1-3 từ qwen2.5:3b với Mục 4-5 & Ảnh khoanh đỏ BBox chuẩn xác
+          100%
+        selected: false
+        title: Answer
+        type: answer
+        variables: []
+      height: 104
+      id: answer_node
+      position:
+        x: 1490
+        y: 150
+      positionAbsolute:
+        x: 1490
+        y: 150
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 244
+    - id: crag_gate
+      type: custom
+      position:
+        x: 910
+        y: 240
+      positionAbsolute:
+        x: 910
+        y: 240
+      width: 244
+      height: 126
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      data:
+        type: if-else
+        title: CRAG Guardrail (CORRECT vs OOD)
+        desc: Kiểm tra độ liên quan 3 vùng theo CRAG; ngắt luồng sớm nếu ngoài phạm
+          vi
+        selected: false
+        cases:
+        - case_id: 'true'
+          id: 'true'
+          logical_operator: and
+          conditions:
+          - id: cond_crag_correct
+            variable_selector:
+            - parse_ctx
+            - crag_status
+            comparison_operator: is
+            value: CORRECT
+            varType: string
+    - id: refusal_answer
+      type: custom
+      position:
+        x: 1200
+        y: 380
+      positionAbsolute:
+        x: 1200
+        y: 380
+      width: 244
+      height: 104
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      data:
+        type: answer
+        title: Từ chối ngoài phạm vi (CRAG)
+        desc: Phản hồi từ chối/gợi ý làm rõ ngay lập tức (<0.5s), không gọi LLM
+        selected: false
+        variables: []
+        answer: '{{#parse_ctx.refusal_message#}}'
+    viewport:
+      x: 0
+      y: 0
+      zoom: 1
+site:
+  chat_color_theme: '#059669'
+  chat_color_theme_inverted: false
+  copyright: null
+  custom_disclaimer: Phiên bản chạy 100% Local Offline (Ollama qwen2.5:3b) — chỉ mang
+    tính tham khảo, không thay thế chỉ định của Bác sĩ/Dược sĩ.
+  default_language: vi-VN
+  description: Trợ lý Dược phẩm Multimodal chạy 100% Local với Ollama qwen2.5:3b
+  icon: 🏥
+  icon_background: '#ECFDF5'
+  icon_type: emoji
+  input_placeholder: Nhập câu hỏi về thuốc (có dấu hoặc không dấu)...
+  privacy_policy: null
+  show_workflow_steps: true
+  title: Trợ lý Dược phẩm Multimodal (100% Local - Ollama)
+  use_icon_as_answer_icon: false
