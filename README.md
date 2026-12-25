@@ -25,6 +25,19 @@ Hệ thống tổ chức dữ liệu dược phẩm đa nguồn (Dược thư Qu
 
 ---
 
+### Hình ảnh Hệ thống
+
+#### Kiến trúc tổng thể Data Lakehouse & Multimodal RAG
+![Kiến trúc tổng thể Data Lakehouse và Multimodal RAG](docs/images/kien_truc_tong_the.png)
+
+#### Đồ thị tri thức 2 tầng trên Neo4j (Tầng lâm sàng ↔ Tầng nguồn gốc dữ liệu)
+![Đồ thị tri thức 2 tầng Neo4j cho hoạt chất Paracetamol](docs/images/neo4j_two_layer_graph.png)
+
+#### Luồng Chatflow 100% Local trên Dify (FastAPI Gateway + CRAG Guardrail + Ollama `qwen2.5:3b`)
+![Luồng Chatflow 100% Local trên Dify](docs/images/dify_local_chatflow.png)
+
+---
+
 ## 2. Cấu trúc Thư mục
 
 ```text
@@ -95,6 +108,10 @@ Tất cả số liệu đều đo trực tiếp trên bộ đánh giá hợp nh�
 | **Khôi phục 55 bảng Dược thư khó** | OCR cũ → **LlamaParse v2 (agentic)** | Giữ cấu trúc bảng: **0/55 → 53/55 (96,4%)**, **578** dòng sạch | [llamaparse_55_tables_results.json](data/llamaparse_55_tables_results.json) |
 | **Định tuyến câu bỏ dấu (DSPy)** | Regex → **DSPy Few-shot (`k=5`)** | Độ chính xác: **20% → 100%** (`50/50` câu bỏ dấu) | [dspy_full_router_200.json](data/dspy_full_router_200.json) |
 | **Đối chuẩn công bằng LlamaIndex** | QueryFusion RRF vs. Lõi tự xây (200 câu) | Lõi tự xây vượt **+5,68% nDCG@10** (`0,8685` vs. `0,8218`), nhanh hơn **39,5%** | [llamaindex_baseline_200.json](data/llamaindex_baseline_200.json) |
+
+---
+
+![Biểu đồ đối chuẩn công bằng 200 câu giữa lõi tự xây và LlamaIndex](docs/images/bieu_do_llamaindex_200_fair.png)
 
 ---
 
