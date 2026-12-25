@@ -344,13 +344,125 @@ def health_check():
         "total_macro_crops": len(list(CROPS_DIR.glob("*.png")) + list(CROPS_DIR.glob("*.jpg"))) if CROPS_DIR.exists() else 0
     }
 
+def _tokenize_pharma(text: str) -> List[str]:
+    """Tách từ chuẩn hóa cho Okapi BM25 (giữ nguyên tên thuốc, mã ATC và đơn vị liều)."""
+    return re.findall(r"[0-9a-zA-ZÀ-ỹ]+", (text or "").lower())
+
+
+def _okapi_bm25_scores(query: str, docs: List[str], k1: float = 1.5, b: float = 0.75) -> List[float]:
+    """Tính điểm Okapi BM25 chuẩn trên tập ứng viên văn bản dược phẩm."""
+    import math
+    from collections import Counter
+
+    if not docs:
+        return []
+    q_tokens = _tokenize_pharma(query)
+    if not q_tokens:
+        return [0.0] * len(docs)
+
+    doc_tokens_list = [_tokenize_pharma(d) for d in docs]
+    n_docs = len(doc_tokens_list)
+    avgdl = sum(len(dt) for dt in doc_tokens_list) / max(n_docs, 1)
+
+    df = Counter()
+    tf_list = []
+    for dt in doc_tokens_list:
+        c = Counter(dt)
+        tf_list.append(c)
+        for tok in c.keys():
+            df[tok] += 1
+
+    scores = []
+    for dt, tf in zip(doc_tokens_list, tf_list):
+        dl = len(dt)
+        score = 0.0
+        for tok in q_tokens:
+            f = tf.get(tok, 0)
+            if f == 0:
+                continue
+            n_q = df.get(tok, 0)
+            idf = math.log((n_docs - n_q + 0.5) / (n_q + 0.5) + 1.0)
+            denom = f + k1 * (1.0 - b + b * (dl / max(avgdl, 1.0)))
+            score += idf * (f * (k1 + 1.0)) / max(denom, 1e-9)
+        scores.append(score)
+    return scores
+
+
+def compute_adaptive_alpha(bm25_sorted_scores: List[float]) -> float:
+    """
+    Tính trọng số động alpha(q) theo biên độ tự tin M(q) (Adaptive Confidence-Aware Fusion - ACAF):
+      M(q) = (s_1 - s_5) / s_1
+      alpha(q) = clip(0.5 + 0.35 * tanh(2.5 * (M(q) - 0.25)), 0.20, 0.85)
+    """
+    import math
+
+    if len(bm25_sorted_scores) < 2 or bm25_sorted_scores[0] <= 1e-6:
+        return 0.5
+    s1 = bm25_sorted_scores[0]
+    s5 = bm25_sorted_scores[min(4, len(bm25_sorted_scores) - 1)]
+    margin = (s1 - s5) / max(s1, 1e-9)
+    alpha = 0.5 + 0.35 * math.tanh(2.5 * (margin - 0.25))
+    return max(0.20, min(0.85, float(alpha)))
+
+
+def fuse_routed_adaptive_rrf(
+    query: str,
+    candidates: List[TextChunkResult],
+    mode: str = "routed",
+    k_bm25: int = 20,
+    k_dense: int = 60,
+) -> tuple:
+    """
+    Hợp nhất kết quả Dense Vector (Qdrant BGE-M3) và Okapi BM25 bằng Routed Adaptive RRF:
+      S_RRF(d) = alpha(q) / (rank_bm25 + 1 + k_bm25) + (1 - alpha(q)) / (rank_dense + 1 + k_dense)
+    """
+    if not candidates or mode == "dense":
+        return candidates, mode
+
+    corpus = [
+        f"{c.drug_name or ''} {c.source_title or ''} {c.content or ''}"
+        for c in candidates
+    ]
+    bm25_scores = _okapi_bm25_scores(query, corpus)
+    bm25_order = sorted(range(len(candidates)), key=lambda i: bm25_scores[i], reverse=True)
+    bm25_sorted_scores = [bm25_scores[i] for i in bm25_order]
+
+    if mode == "lexical":
+        ordered = []
+        for idx in bm25_order:
+            item = candidates[idx].model_copy(update={"score": round(float(bm25_scores[idx]), 4)})
+            ordered.append(item)
+        return ordered, "lexical (Okapi BM25)"
+
+    alpha_q = compute_adaptive_alpha(bm25_sorted_scores)
+    bm25_rank_map = {idx: r for r, idx in enumerate(bm25_order)}
+
+    fused_pairs = []
+    for dense_rank, cand in enumerate(candidates):
+        bm25_rank = bm25_rank_map[dense_rank]
+        rrf_score = (
+            alpha_q * (1.0 / (bm25_rank + 1 + k_bm25))
+            + (1.0 - alpha_q) * (1.0 / (dense_rank + 1 + k_dense))
+        )
+        fused_pairs.append((rrf_score, cand))
+
+    fused_pairs.sort(key=lambda x: x[0], reverse=True)
+    fused_results = [
+        cand.model_copy(update={"score": round(float(sc), 6)})
+        for sc, cand in fused_pairs
+    ]
+    return fused_results, f"{mode} (Qdrant+OkapiBM25, alpha={alpha_q:.2f})"
+
+
 @app.post("/api/v1/retrieve/text", response_model=TextQueryResponse, summary="Dify Tool: Tìm kiếm văn bản Dược thư")
 def retrieve_text(req: TextQueryRequest):
     """
-    Truy xuất Top-K đoạn văn bản lâm sàng sạch từ Qdrant/Lakehouse Parquet.
+    Truy xuất Top-K đoạn văn bản lâm sàng sạch kết hợp Dense Vector (Qdrant BGE-M3),
+    Okapi BM25 và Hợp nhất RRF Thích ứng (Routed Adaptive RRF theo biên độ tự tin M(q)).
     Phục vụ node 'Knowledge Retrieval' hoặc 'Custom HTTP Tool' trên Dify.
     """
     results = []
+    mode_used = req.mode
     query_clean = req.query.strip()
     
     # 1. Chuẩn hóa biệt dược sang hoạt chất chính quy (Query Expansion)
@@ -359,23 +471,24 @@ def retrieve_text(req: TextQueryRequest):
     if mapping["has_mapping"]:
         query_for_search = f"{mapping['generic_name']} {mapping['brand_name']} {query_clean}"
 
-    # Nếu có Qdrant Server & Model nhúng
+    # Nếu có Qdrant Server & Model nhúng -> lấy Top-20 ứng viên Dense
     embed_model = engine.get_embed_model()
     if engine.qdrant_client and embed_model:
         try:
             vec = embed_model.encode(query_for_search).tolist()
+            candidate_limit = max(req.top_k * 4, 20)
             if hasattr(engine.qdrant_client, "query_points"):
                 q_res_obj = engine.qdrant_client.query_points(
                     collection_name="medical_docs",
                     query=vec,
-                    limit=req.top_k * 3  # Lấy dư để hậu kiểm lọc đúng hoạt chất
+                    limit=candidate_limit
                 )
                 q_res = q_res_obj.points
             else:
                 q_res = engine.qdrant_client.search(
                     collection_name="medical_docs",
                     query_vector=vec,
-                    limit=req.top_k * 3
+                    limit=candidate_limit
                 )
             for hit in q_res:
                 p = hit.payload or {}
@@ -391,7 +504,17 @@ def retrieve_text(req: TextQueryRequest):
         except Exception as e:
             logger.error(f"Lỗi truy vấn Qdrant: {e}")
 
-    # 2. Hậu kiểm nghiêm ngặt: Lọc bỏ các chunk thuốc lạc đề (ví dụ Topamax, Cotrim...)
+    # 2. Hợp nhất Routed Adaptive Hybrid (Qdrant Dense + Okapi BM25 + RRF theo biên độ tự tin M(q))
+    if results:
+        results, mode_used = fuse_routed_adaptive_rrf(
+            query=query_for_search,
+            candidates=results,
+            mode=req.mode,
+            k_bm25=20,
+            k_dense=60,
+        )
+
+    # 3. Hậu kiểm nghiêm ngặt: Lọc bỏ các chunk thuốc lạc đề (ví dụ Topamax, Cotrim...)
     if mapping["has_mapping"] and results:
         target_terms = [mapping["generic_name"].lower(), "amoxicilin", mapping["brand_name"].lower()]
         filtered = []
@@ -423,7 +546,7 @@ def retrieve_text(req: TextQueryRequest):
 
     return TextQueryResponse(
         query=req.query,
-        mode_used=req.mode,
+        mode_used=mode_used,
         total_results=len(results),
         results=results[:req.top_k]
     )
