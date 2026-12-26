@@ -1194,6 +1194,8 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
     if is_amox_query:
         amox_summary = [
             "### DỮ LIỆU ĐỐI SOÁT CHUYÊN LUẬN AMOXICILIN (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 1 — MÃ ATC: J01CA04):",
+            "- Nhóm dược lý: Kháng sinh nhóm Beta-lactam / Aminopenicillin. Mã ATC: J01CA04.",
+            "",
             "1. CHỈ ĐỊNH ĐIỀU TRỊ CHÍNH (TRANG 205):",
                 "- Nhiễm khuẩn đường hô hấp trên: Viêm tai giữa cấp, viêm xoang cấp, viêm họng, viêm amidan.",
                 "- Nhiễm khuẩn đường hô hấp dưới: Đợt cấp viêm phế quản mạn, viêm phổi mắc phải cộng đồng.",
@@ -1223,7 +1225,7 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
             "- Tetracyclin: Các kháng sinh nhóm tetracyclin có thể làm giảm tác dụng diệt khuẩn của penicilin khi dùng đồng thời. Tránh sử dụng phối hợp amoxicilin và các tetracyclin.",
             "- Thuốc tránh thai đường uống: Sử dụng đồng thời amoxicilin với các thuốc tránh thai đường uống chứa estrogen có thể làm giảm hiệu quả tránh thai. Tuy nhiên, ý nghĩa lâm sàng của tương tác chưa được thiết lập.",
             "",
-            "5. TƯƠNG KỴ (TRANG 207):",
+            "5. TƯƠNG KỴ — DUNG DỊCH TIÊM TRUYỀN TUYỆT ĐỐI KHÔNG ĐƯỢC TRỘN CHUNG (TRANG 207):",
             "- Không được trộn chung dung dịch tiêm amoxicilin với bất kỳ thuốc nào trong cùng bơm tiêm.",
             "- Không được trộn amoxicilin với các chế phẩm máu, dịch truyền protein hoặc nhũ dịch lipid truyền tĩnh mạch. Nếu thuốc được kê cùng aminoglycosid, không được trộn lẫn hai kháng sinh vào cùng xy lanh, cùng chai dịch truyền hoặc cùng bộ dây truyền do hoạt tính của aminoglycosid có thể giảm.",
             "- Không được trộn amoxicilin với glucose, dextran hoặc bicarbonat.",
