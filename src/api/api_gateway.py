@@ -1503,6 +1503,171 @@ def dspy_grounded_answer(req: DSPyAnswerRequest):
     )
 
 
+# ==============================================================================
+# BỘ HẬU KIỂM TỔNG QUÁT SAU SINH (POST-GENERATION ENTITY & DOSAGE VERIFIER)
+# Áp dụng chung cho mọi thuốc — KHÔNG hardcode riêng bất kỳ biệt dược/hoạt chất nào.
+# ==============================================================================
+_VERIFIER_COMMON_WORDS = {
+    "thuoc", "nguoi", "ngay", "dung", "uong", "benh", "nhom", "chong", "tuong",
+    "dieu", "lieu", "viem", "nhiem", "khuan", "duoc", "thanh", "phan", "huong",
+    "chinh", "thong", "khong", "duoi", "tren", "trong", "ngoai", "tranh", "giam",
+    "tang", "nguy", "nang", "nhe", "trung", "binh", "luong", "khoang", "thoi",
+    "gian", "tham", "khao", "chuyen", "luan", "trang", "nguon", "canh", "toan",
+    "huyet", "tieu", "than", "gan", "phoi", "tim", "mach", "nao", "xuong", "khop",
+    "mang", "thai", "bu", "tre", "lon", "cao", "thap", "tiem", "truyen", "vien",
+    "nang", "bot", "siro", "dung", "dich", "hieu", "qua", "tac", "phu", "chi",
+    "dinh", "khuyen", "cao", "bac", "si", "y", "te", "lam", "sang", "co", "the",
+    "water", "table", "model", "local", "image", "source", "https", "http",
+    "longchau", "pharmacity", "thuocbietduoc", "localhost", "annotated", "images",
+}
+
+_DOSAGE_REGEX = re.compile(
+    r"\b(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg|ug|gram|g|ml|iu|ui)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _normalize_dosage_mg(val_str: str, unit: str) -> str:
+    """Chuẩn hóa đơn vị liều (g <-> mg <-> mcg) để không bắt nhầm phép đổi đơn vị hợp lệ."""
+    try:
+        v = float(val_str.replace(",", "."))
+    except ValueError:
+        return f"{val_str}:{unit.lower()}"
+    u = unit.lower()
+    if u in ("g", "gram"):
+        return f"mass_mg:{round(v * 1000.0, 4)}"
+    if u == "mg":
+        return f"mass_mg:{round(v, 4)}"
+    if u in ("mcg", "µg", "ug"):
+        return f"mass_mg:{round(v / 1000.0, 6)}"
+    if u in ("iu", "ui"):
+        return f"iu:{round(v, 4)}"
+    return f"{u}:{round(v, 4)}"
+
+
+_DRUG_SUFFIX_RE = re.compile(
+    r"(?:in|ol|am|ox|il|an|on|ide|ate|ine|ium|one|ase|mab|nib|vir|stat|pril|sartan|prazole|cillin|mycin|floxacin|zepam|fen|cin|tin|din|lin|pin|rin|sin|vin|xin|zin)$",
+    flags=re.IGNORECASE,
+)
+
+
+def _fold_double_consonants(s: str) -> str:
+    """Rút gọn phụ âm lặp để khớp chuẩn chính tả Dược thư VN vs quốc tế (amoxicillin <-> amoxicilin, allopurinol <-> alopurinol)."""
+    return re.sub(r"([a-z])\1+", r"\1", s)
+
+
+def verify_generated_answer(answer: str, context: str, query: str = "") -> Dict[str, Any]:
+    """
+    Hậu kiểm câu trả lời của LLM đối chiếu ngược với ngữ cảnh truy xuất:
+    1. Bắt tên thuốc trong từ điển đóng (5.300 thực thể) xuất hiện ở câu trả lời nhưng KHÔNG có trong ngữ cảnh/câu hỏi.
+    2. Bắt con số liều lượng (mg/mcg/g/ml/IU) xuất hiện ở câu trả lời nhưng KHÔNG có trong ngữ cảnh (kể cả sau quy đổi đơn vị).
+    """
+    ans = answer or ""
+    ctx = context or ""
+    q = query or ""
+
+    ctx_norm = _norm_ascii(ctx + " " + q)
+    ctx_folded = _fold_double_consonants(ctx_norm)
+    ctx_tokens = set(re.findall(r"[a-z0-9]+", ctx_norm))
+    ctx_folded_tokens = {_fold_double_consonants(t) for t in ctx_tokens}
+
+    # 1. Quét thực thể thuốc bịa (Entity Hallucination)
+    hallucinated_entities: List[str] = []
+    seen_ent = set()
+    ans_no_url = re.sub(r"https?://\S+", " ", ans)
+    for raw_tok in re.findall(r"\b[A-Za-z][A-Za-z0-9\-]{4,}\b", ans_no_url):
+        norm_tok = _norm_ascii(raw_tok)
+        if len(norm_tok) < 5 or norm_tok in _VERIFIER_COMMON_WORDS:
+            continue
+        folded_tok = _fold_double_consonants(norm_tok)
+        if folded_tok in seen_ent:
+            continue
+        # Chỉ kiểm tra danh pháp thuốc thực thụ trong từ điển đóng (có đặc trưng danh pháp dược lý, tránh từ tiếng Việt thường)
+        is_drug_like = bool(re.search(r"[fjwzxk]", norm_tok)) or bool(_DRUG_SUFFIX_RE.search(norm_tok))
+        if not is_drug_like:
+            continue
+        if (norm_tok in _CLOSED_WORLD_VOCAB) or (folded_tok in _CLOSED_WORLD_VOCAB):
+            stem = folded_tok[:max(5, len(folded_tok) - 2)]
+            if (
+                norm_tok not in ctx_tokens
+                and folded_tok not in ctx_folded_tokens
+                and folded_tok not in ctx_folded
+                and stem not in ctx_folded
+            ):
+                seen_ent.add(folded_tok)
+                hallucinated_entities.append(raw_tok)
+
+    # 2. Quét số liệu liều lượng ngoài ngữ cảnh (Ungrounded Dosage Numbers)
+    ctx_dosages = set()
+    for m in _DOSAGE_REGEX.finditer(ctx + " " + q):
+        ctx_dosages.add(_normalize_dosage_mg(m.group(1), m.group(2)))
+
+    ungrounded_dosages: List[str] = []
+    seen_dos = set()
+    for m in _DOSAGE_REGEX.finditer(ans_no_url):
+        key = _normalize_dosage_mg(m.group(1), m.group(2))
+        raw_expr = f"{m.group(1)} {m.group(2)}"
+        if key not in ctx_dosages and key not in seen_dos:
+            seen_dos.add(key)
+            ungrounded_dosages.append(raw_expr)
+
+    is_grounded = (len(hallucinated_entities) == 0 and len(ungrounded_dosages) == 0)
+    verified_answer = ans
+
+    if not is_grounded:
+        # Dọn các thực thể bịa nằm trong dấu ngoặc đơn kiểu "Amoxicillin (Amikacin)"
+        for ent in hallucinated_entities:
+            verified_answer = re.sub(
+                r"\s*\(\s*" + re.escape(ent) + r"\s*\)",
+                "",
+                verified_answer,
+                flags=re.IGNORECASE,
+            )
+
+        warnings_lines = [
+            "> **CẢNH BÁO HẬU KIỂM TỰ ĐỘNG (Post-Generation Verifier):**"
+        ]
+        if hallucinated_entities:
+            warnings_lines.append(
+                f"> - Phát hiện tên thuốc/hoạt chất **không có trong ngữ cảnh nguồn**: **{', '.join(hallucinated_entities)}** (đã loại bỏ khỏi phần gán ngoặc; vui lòng không sử dụng thông tin liên quan đến tên thuốc này)."
+            )
+        if ungrounded_dosages:
+            warnings_lines.append(
+                f"> - Phát hiện chỉ số liều lượng **chưa đối chiếu được trong đoạn trích nguồn**: **{', '.join(ungrounded_dosages)}**."
+            )
+        warnings_lines.append(
+            "> - Vui lòng **đối chiếu trực tiếp trang Dược thư gốc đã khoanh đỏ** bên dưới hoặc tham vấn Bác sĩ/Dược sĩ."
+        )
+        verified_answer = "\n".join(warnings_lines) + "\n\n" + verified_answer
+
+    return {
+        "is_grounded": is_grounded,
+        "hallucinated_entities": hallucinated_entities,
+        "ungrounded_dosages": ungrounded_dosages,
+        "verified_answer": verified_answer,
+    }
+
+
+class VerifyAnswerRequest(BaseModel):
+    answer: str = Field(..., description="Câu trả lời do mô hình LLM cục bộ sinh ra.")
+    context: str = Field(..., description="Ngữ cảnh đa phương thức đã truy xuất (formatted_context).")
+    query: str = Field("", description="Câu hỏi gốc của người dùng.")
+
+
+class VerifyAnswerResponse(BaseModel):
+    is_grounded: bool
+    hallucinated_entities: List[str] = []
+    ungrounded_dosages: List[str] = []
+    verified_answer: str
+
+
+@app.post("/api/v1/verify-answer", response_model=VerifyAnswerResponse, summary="Hậu kiểm tổng quát sau sinh (Entity & Dosage Grounding)")
+def api_verify_answer(req: VerifyAnswerRequest):
+    """Kiểm định hậu sinh áp dụng chung cho mọi thuốc: bắt tên thuốc và con số liều không tồn tại trong ngữ cảnh nguồn."""
+    res = verify_generated_answer(answer=req.answer, context=req.context, query=req.query)
+    return VerifyAnswerResponse(**res)
+
+
 if __name__ == "__main__":
     import uvicorn
     import sys
