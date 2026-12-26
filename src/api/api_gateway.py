@@ -1384,13 +1384,35 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
     # Khối trích nguyên văn (Extractive-First / VerbatimRAG): không giao cho LLM 3B viết lại các mục rủi ro cao
     verbatim_parts: List[str] = []
     if graph_res.facts_found:
-        verbatim_parts.append("**Cảnh báo cấu trúc từ Đồ thị Tri thức (Neo4j):**")
-        for fct in graph_res.facts_found[:6]:
-            fct_desc = getattr(fct, "description", None) or getattr(fct, "detail", None) or getattr(fct, "warning", "") or ""
-            line = f"- **[{fct.fact_type}] {fct.subject} → {fct.object}**"
-            if fct_desc:
-                line += f": {fct_desc}"
-            verbatim_parts.append(line)
+        fact_type_vi = {
+            "CONTRAINDICATION": "Chống chỉ định",
+            "INTERACTION": "Tương tác thuốc",
+            "WARNING": "Cảnh báo an toàn",
+            "INCOMPATIBILITY": "Tương kỵ tiêm truyền",
+        }
+        seen_facts = set()
+        neo4j_lines = []
+        for fct in graph_res.facts_found:
+            ft_up = (fct.fact_type or "").upper()
+            subj = (fct.subject or "").strip()
+            obj = (fct.object or "").strip()
+            # Khử trùng lặp cạnh hai chiều (vd: Paracetamol <-> Warfarin) trong Neo4j
+            dedup_key = (ft_up, frozenset([subj.lower(), obj.lower()])) if ft_up == "INTERACTION" else (ft_up, subj.lower(), obj.lower())
+            if dedup_key in seen_facts:
+                continue
+            seen_facts.add(dedup_key)
+            label_vi = fact_type_vi.get(ft_up, fct.fact_type)
+            sep = " ↔ " if ft_up == "INTERACTION" else " — "
+            fct_desc = (getattr(fct, "clinical_evidence", None) or getattr(fct, "description", None) or "").strip()
+            line = f"- **{label_vi}:** {subj}{sep}{obj}"
+            if fct_desc and not fct_desc.lower().startswith("tương tác lâm sàng giữa"):
+                line += f" ({fct_desc})"
+            neo4j_lines.append(line)
+            if len(neo4j_lines) >= 6:
+                break
+        if neo4j_lines:
+            verbatim_parts.append("**Cảnh báo cấu trúc từ Đồ thị Tri thức (Neo4j):**")
+            verbatim_parts.extend(neo4j_lines)
 
     # Tách theo từng dòng thực tế để chỉ trích đúng mục rủi ro cao từ Dược thư (không lẫn dòng hướng dẫn AI / ảnh)
     high_risk_headers = ("CHỐNG CHỈ ĐỊNH", "THỜI KỲ MANG THAI", "TƯƠNG TÁC", "TƯƠNG KỴ", "LIỀU LƯỢNG", "LIỀU DÙNG", "QUÁ LIỀU")
