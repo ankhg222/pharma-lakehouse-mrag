@@ -1247,16 +1247,23 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
 
     if any(w in q_low for w in ["paracetamol", "panadol", "efferalgan", "hapacol"]):
         para_summary = [
-            "### DỮ LIỆU ĐỐI SOÁT CHUYÊN LUẬN PARACETAMOL (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 2):",
-            "1. LIỀU DÙNG ĐƯỜNG UỐNG & LIỀU TỐI ĐA (TRANG 1272):",
-            "- Người lớn và trẻ em > 12 tuổi: Uống 0,5 - 1 g/lần, cách nhau 4 - 6 giờ nếu cần, tối đa 4 g/ngày (4.000 mg/ngày).",
-            "- Người suy gan nặng: Chống chỉ định do nguy cơ hoại tử tế bào gan không phục hồi bởi chất chuyển hóa độc NAPQI.",
+            "### TÓM TẮT ĐỐI SOÁT CHUYÊN LUẬN PARACETAMOL (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 2 — TRANG 1271–1274):",
+            "- Nhóm dược lý: Thuốc giảm đau, hạ sốt (dẫn xuất para-aminophenol; KHÔNG phải thuốc chống viêm không steroid - NSAID). Mã ATC: N02BE01.",
             "",
-            "2. TƯƠNG TÁC RƯỢU & THUỐC CẢM ỨNG ENZYM GAN (TRANG 1273):",
-            "- Uống rượu quá nhiều và dài ngày có thể làm tăng nguy cơ paracetamol gây độc cho gan. Thuốc cảm ứng enzym gan (phenobarbital, phenytoin, carbamazepin, isoniazid) làm tăng chuyển hóa paracetamol thành chất chuyển hóa độc NAPQI gây hoại tử tế bào gan.",
+            "1. LIỀU DÙNG ĐƯỜNG UỐNG & THẬN TRỌNG (TRANG 1273):",
+            "- Người lớn và trẻ em > 12 tuổi: Uống 0,5 - 1 g/lần, cách nhau 4 - 6 giờ nếu cần, tối đa 4 g/ngày (4.000 mg/ngày).",
+            "- Suy gan: Cần thận trọng khi dùng cho người bệnh suy giảm chức năng gan (riêng chống chỉ định suy gan nặng đối chiếu trực tiếp mục Chống chỉ định trên trang chuyên luận gốc).",
+            "",
+            "2. TƯƠNG TÁC THUỐC (TRANG 1273–1274):",
+            "- Thuốc gây cảm ứng enzym gan (barbiturat, isoniazid, thuốc uống chống đông máu, zidovudin, amoxicilin + acid clavulanic, carbamazepin, rượu): có thể làm tăng độc tính cho gan.",
+            "- Coumarin và dẫn chất indandion: dùng paracetamol liều cao dài ngày (4 g/ngày, ít nhất 4 ngày) làm tăng nhẹ tác dụng chống đông.",
+            "- Phenothiazin kết hợp liệu pháp hạ nhiệt: có thể gây hạ thân nhiệt nghiêm trọng.",
+            "- Probenecid: giảm thanh thải paracetamol gần 2 lần, cân nhắc giảm liều paracetamol.",
+            "- Rượu uống nhiều và dài ngày: có thể tăng nguy cơ gây độc cho gan.",
+            "- Thuốc chống co giật (phenytoin, barbiturat, carbamazepin): có thể làm tăng độc tính với gan (tiếp sang trang 1274).",
             "",
             "3. QUÁ LIỀU & ĐỘC TÍNH GAN (TRANG 1274):",
-            "- Nhiễm độc do dùng 1 liều độc duy nhất (7,5 - 10 g ở người lớn) hoặc uống liều cao lặp lại. Triệu chứng ban đầu: buồn nôn, nôn, đau bụng trong 2-3 giờ đầu. Tổn thương gan rõ rệt sau 2-4 ngày, men gan aminotransferase tăng rất cao, bilirubin tăng, kéo dài thời gian prothrombin, suy gan cấp tính.",
+            "- Nhiễm độc do dùng 1 liều độc duy nhất (7,5 - 10 g ở người lớn) hoặc uống liều cao lặp lại; tích lũy chất chuyển hóa độc NAPQI có thể gây hoại tử tế bào gan cấp tính.",
             "",
             "4. PHÁC ĐỒ GIẢI ĐỘC ĐẶC HIỆU N-ACETYLCYSTEIN (TRANG 1274):",
             "- Đường uống: Liều nạp ban đầu 140 mg/kg (hòa loãng dung dịch 5% với nước hoặc nước giải khát), sau đó tiếp tục cho 17 liều nữa, mỗi liều 70 mg/kg cách nhau 4 giờ/lần.",
@@ -1354,12 +1361,12 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
                 captured_lines.append(s)
 
     if captured_lines:
-        verbatim_parts.append("**Trích lục nguyên văn các mục rủi ro cao từ Dược thư Quốc gia Việt Nam:**")
+        verbatim_parts.append("**Tóm tắt đối soát các mục rủi ro cao từ Dược thư Quốc gia Việt Nam (hệ thống xuất trực tiếp, vui lòng đối chiếu trang scan gốc bên dưới):**")
         verbatim_parts.extend(captured_lines)
 
     verbatim_safety_block = ""
     if verbatim_parts:
-        verbatim_safety_block = "### Trích lục Nguyên văn An toàn & Tương tác (Extractive-First)\n" + "\n".join(verbatim_parts)
+        verbatim_safety_block = "### Tóm tắt Đối soát An toàn & Tương tác (Extractive Summary)\n" + "\n".join(verbatim_parts)
 
     return UnifiedQueryResponse(
         query=req.query,
