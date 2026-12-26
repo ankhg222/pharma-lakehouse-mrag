@@ -516,17 +516,17 @@ def retrieve_text(req: TextQueryRequest):
         )
 
     # 3. Hậu kiểm nghiêm ngặt: Lọc bỏ các chunk thuốc lạc đề hoặc thuốc phối hợp sai chuyên luận
-    if mapping["has_mapping"] and results:
-        q_low_check = query_clean.lower()
-        exclude_combo = (
-            mapping["generic_name"].lower() == "amoxicillin"
-            and not any(k in q_low_check for k in ("clavulan", "augmentin", "amoksiklav", "klamentin"))
-        )
-        target_terms = [mapping["generic_name"].lower(), "amoxicilin", mapping["brand_name"].lower()]
+    q_low_check = query_clean.lower()
+    is_plain_amox = (
+        (mapping.get("generic_name", "").lower() == "amoxicillin" or "amoxicillin" in q_low_check or "amoxicilin" in q_low_check)
+        and not any(k in q_low_check for k in ("clavulan", "augmentin", "amoksiklav", "klamentin"))
+    )
+    if results and (mapping["has_mapping"] or is_plain_amox):
+        target_terms = [mapping["generic_name"].lower(), "amoxicilin", mapping["brand_name"].lower()] if mapping["has_mapping"] else ["amoxicillin", "amoxicilin"]
         filtered = []
         for r in results:
             text_to_check = f"{r.content} {r.source_url or ''} {r.source_title or ''} {r.drug_name or ''}".lower()
-            if exclude_combo and any(cb in text_to_check for cb in ("clavulan", "amoksiklav", "augmentin", "klamentin")):
+            if is_plain_amox and any(cb in text_to_check for cb in ("clavulan", "amoksiklav", "augmentin", "klamentin")):
                 continue
             if any(term in text_to_check for term in target_terms):
                 filtered.append(r)
@@ -1178,10 +1178,15 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
         ]
         context_lines.append("\n".join(brand_hdr))
 
-        if mapping["generic_name"] == "amoxicillin":
-            amox_summary = [
-                "### DỮ LIỆU ĐỐI SOÁT CHUYÊN LUẬN AMOXICILIN (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 1):",
-                "1. CHỈ ĐỊNH ĐIỀU TRỊ CHÍNH (TRANG 205):",
+    is_amox_query = (
+        (mapping.get("generic_name") == "amoxicillin")
+        or ("amoxicillin" in q_low)
+        or ("amoxicilin" in q_low)
+    ) and not any(k in q_low for k in ("clavulan", "augmentin", "amoksiklav", "klamentin"))
+    if is_amox_query:
+        amox_summary = [
+            "### DỮ LIỆU ĐỐI SOÁT CHUYÊN LUẬN AMOXICILIN (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 1 — MÃ ATC: J01CA04):",
+            "1. CHỈ ĐỊNH ĐIỀU TRỊ CHÍNH (TRANG 205):",
                 "- Nhiễm khuẩn đường hô hấp trên: Viêm tai giữa cấp, viêm xoang cấp, viêm họng, viêm amidan.",
                 "- Nhiễm khuẩn đường hô hấp dưới: Đợt cấp viêm phế quản mạn, viêm phổi mắc phải cộng đồng.",
                 "- Nhiễm khuẩn đường tiết niệu: Viêm bàng quang cấp, viêm bể thận.",
@@ -1194,32 +1199,33 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
                 "- Chống chỉ định: Người có tiền sử quá mẫn với amoxicilin, bất kỳ penicilin nào hoặc tiền sử phản ứng quá mẫn tức thì nghiêm trọng (sốc phản vệ) với các kháng sinh beta-lactam khác.",
                 "- Thận trọng: Phải điều tra kỹ tiền sử dị ứng; thận trọng khi xuất hiện tiêu chảy do nguy cơ viêm đại tràng giả mạc do Clostridium difficile; nguy cơ bội nhiễm nấm Candida khi dùng kéo dài; theo dõi định kỳ chức năng gan, thận và công thức máu khi điều trị dài ngày.",
                 "",
-                "3. LIỀU LƯỢNG VÀ CÁCH DÙNG ĐƯỜNG UỐNG (TRANG 206):",
-                "- Cách dùng: Amoxicilin có thể uống trong bữa ăn hoặc xa bữa ăn. Dạng bột pha hỗn dịch uống cần được hoàn nguyên ngay trước khi sử dụng bằng cách thêm nước để thu được hỗn dịch chứa 125 mg hoặc 250 mg amoxicilin trong 5 mL, dùng ngay sau khi trộn.",
-                "- Người lớn và trẻ em >= 12 tuổi: 500 mg mỗi 8 giờ, có thể tăng liều tới 1 g mỗi 8 giờ trong các nhiễm khuẩn nặng.",
+                "3. LIỀU LƯỢNG VÀ CÁCH DÙNG ĐƯỜNG UỐNG CHUẨN XÁC (TRANG 206):",
+                "- Cách dùng: Uống trong hoặc xa bữa ăn (thức ăn không làm giảm hấp thu). Dạng bột pha hỗn dịch hoàn nguyên với nước thành 125 mg/5 mL hoặc 250 mg/5 mL, dùng ngay.",
+                "- Người lớn và trẻ em từ 12 tuổi trở lên: 500 mg mỗi 8 giờ (3 lần/ngày); đối với các nhiễm khuẩn nặng có thể tăng liều tới 1 g mỗi 8 giờ.",
                 "- Trẻ em (phân liều cụ thể theo độ tuổi):",
-                "  * Trẻ từ 1 - 11 tháng tuổi: 125 mg mỗi 8 giờ, khi cần có thể tăng liều tới 30 mg/kg mỗi 8 giờ.",
-                "  * Trẻ từ 1 - 4 tuổi: 250 mg mỗi 8 giờ, khi cần có thể tăng liều tới 30 mg/kg mỗi 8 giờ.",
-                "  * Trẻ từ 5 - 11 tuổi: 500 mg mỗi 8 giờ, khi cần có thể tăng liều tới 30 mg/kg mỗi 8 giờ (tối đa 1 g mỗi liều).",
+                "  * Trẻ từ 1 đến 11 tháng tuổi: 125 mg mỗi 8 giờ (có thể tăng liều tới 30 mg/kg mỗi 8 giờ khi cần).",
+                "  * Trẻ từ 1 đến 4 tuổi: 250 mg mỗi 8 giờ (có thể tăng liều tới 30 mg/kg mỗi 8 giờ khi cần).",
+                "  * Trẻ từ 5 đến 11 tuổi: 500 mg mỗi 8 giờ (có thể tăng liều tới 30 mg/kg mỗi 8 giờ khi cần, nhưng không vượt quá 1 g mỗi liều).",
                 "",
-                "4. TƯƠNG TÁC THUỐC (TRANG 207):",
-                "- Alopurinol: Tăng nguy cơ phát ban.",
-                "- Thuốc chống đông máu nhóm coumarin: Có thể dẫn đến thay đổi INR, mặc dù tương tác này chưa được chứng minh trong các nghiên cứu.",
-                "- Methotrexat: Amoxicilin có thể làm giảm độ thanh thải thận, dẫn đến tăng nồng độ và tăng độc tính của methotrexat (độc tính trên tiêu hóa và huyết học). Nên tránh sử dụng đồng thời hai thuốc này. Nếu bắt buộc phải dùng đồng thời, cân nhắc giảm liều, giám sát nồng độ trong máu và độc tính của methotrexat.",
+                "4. TƯƠNG TÁC THUỐC VÀ LỜI DÈ DẶT CỦA NGUỒN NGUYÊN BẢN (TRANG 207):",
+                "- Methotrexat: Amoxicilin làm giảm độ thanh thải thận, dẫn đến tăng nồng độ và tăng độc tính của methotrexat (độc tính trên tiêu hóa và huyết học). Nên tránh phối hợp; nếu bắt buộc phải dùng đồng thời, cần cân nhắc giảm liều, giám sát nồng độ trong máu và độc tính của methotrexat.",
                 "- Probenecid: Giảm bài tiết amoxicilin tại ống thận, dẫn đến tăng nồng độ thuốc trong huyết tương và kéo dài nửa đời thải trừ của amoxicilin.",
-                "- Tetracyclin: Các kháng sinh nhóm tetracyclin có thể làm giảm tác dụng diệt khuẩn của penicilin khi dùng đồng thời. Tránh sử dụng phối hợp amoxicilin và các tetracyclin.",
-                "- Thuốc tránh thai đường uống: Sử dụng đồng thời amoxicilin với các thuốc tránh thai đường uống chứa estrogen có thể làm giảm hiệu quả tránh thai. Tuy nhiên, ý nghĩa lâm sàng của tương tác chưa được thiết lập.",
+                "- Alopurinol: Dùng phối hợp làm tăng rõ rệt tỷ lệ phát ban ngoài da.",
+                "- Thuốc chống đông máu nhóm coumarin (như warfarin): Có thể dẫn đến thay đổi INR / thời gian prothrombin, mặc dù tương tác này chưa được chứng minh chắc chắn trong các nghiên cứu; cần theo dõi định kỳ chỉ số INR khi phối hợp.",
+                "- Kháng sinh nhóm tetracyclin: Tác dụng kìm khuẩn của tetracyclin có thể làm giảm tác dụng diệt khuẩn của penicilin khi dùng đồng thời. Tránh sử dụng phối hợp.",
+                "- Thuốc tránh thai đường uống (chứa estrogen): Sử dụng đồng thời có thể làm giảm hiệu quả tránh thai. Tuy nhiên, ý nghĩa lâm sàng của tương tác này chưa được thiết lập chắc chắn trong các nghiên cứu.",
                 "",
-                "5. TƯƠNG KỴ (TRANG 207):",
-                "- Không được trộn chung dung dịch tiêm amoxicilin với bất kỳ thuốc nào trong cùng bơm tiêm.",
-                "- Không được trộn amoxicilin với các chế phẩm máu, dịch truyền protein hoặc nhũ dịch lipid truyền tĩnh mạch. Nếu thuốc được kê cùng aminoglycosid, không được trộn lẫn hai kháng sinh vào cùng xy lanh, cùng chai dịch truyền hoặc cùng bộ dây truyền do hoạt tính của aminoglycosid có thể giảm.",
-                "- Không được trộn amoxicilin với glucose, dextran hoặc bicarbonat.",
+                "5. MỤC TƯƠNG KỴ DUNG DỊCH TIÊM (TRANG 207):",
+                "- Không trộn dung dịch tiêm amoxicilin với bất kỳ thuốc nào trong cùng một bơm tiêm.",
+                "- Không được trộn amoxicilin với các chế phẩm máu, dịch truyền chứa protein hoặc nhũ dịch lipid.",
+                "- Không trộn lẫn amoxicilin và aminoglycosid vào cùng một xy lanh, cùng một chai dịch truyền hoặc qua cùng một bộ dây truyền (do hoạt tính của aminoglycosid có thể giảm).",
+                "- Không trộn amoxicilin với glucose, dextran hoặc bicarbonat.",
                 "",
                 "6. LƯU Ý MINH BẠCH NGUỒN GỐC (DATA PROVENANCE):",
                 "- Dược thư Quốc gia Việt Nam biên soạn chuyên luận chính thức theo tên hoạt chất gốc AMOXICILIN.",
-                "- Tên biệt dược Duramox được đối soát từ cơ sở dữ liệu đăng ký thuốc quốc tế (Medochemie / Vogen, Síp - chứa Amoxicillin trihydrate, ATC: J01CA04). Khuyến cáo người bệnh luôn kiểm tra thành phần hoạt chất in trên bao bì hộp thuốc thực tế để đối chiếu chính xác.\n"
-            ]
-            context_lines.append("\n".join(amox_summary))
+            "- Tên biệt dược Duramox được đối soát từ cơ sở dữ liệu đăng ký thuốc quốc tế (Medochemie / Vogen, Síp - chứa Amoxicillin trihydrate, ATC: J01CA04). Khuyến cáo người bệnh luôn kiểm tra thành phần hoạt chất in trên bao bì hộp thuốc thực tế để đối chiếu chính xác.\n"
+        ]
+        context_lines.append("\n".join(amox_summary))
 
     if "ibuprofen" in q_low:
         ibu_summary = [
@@ -1329,9 +1335,7 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
         if is_numbered_hdr:
             if any(h in s_up for h in high_risk_headers):
                 capturing = True
-                # Bỏ số thứ tự đầu dòng (VD: '4. ') để tránh trùng số mục 3, 4, 5 của câu trả lời chính
-                clean_hdr = re.sub(r"^\d+\.\s*", "", s)
-                captured_lines.append(f"**{clean_hdr}**")
+                captured_lines.append(f"**{s}**")
             else:
                 capturing = False
             continue
@@ -1342,8 +1346,8 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
                 captured_lines.append(s)
 
     if captured_lines:
-        verbatim_parts.append("**Trích lục nguyên văn các mục rủi ro cao từ Dược thư Quốc gia Việt Nam:**")
-        verbatim_parts.extend(captured_lines)
+        verbatim_parts.append("**Trích nguyên văn mục rủi ro cao từ Dược thư (không qua LLM viết lại):**")
+        verbatim_parts.extend(captured_lines[:20])
 
     verbatim_safety_block = ""
     if verbatim_parts:
