@@ -1247,14 +1247,17 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
 
     if any(w in q_low for w in ["paracetamol", "panadol", "efferalgan", "hapacol"]):
         para_summary = [
-            "### TÓM TẮT ĐỐI SOÁT CHUYÊN LUẬN PARACETAMOL (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 2 — TRANG 1271–1274):",
+            "### TÓM TẮT ĐỐI SOÁT CHUYÊN LUẬN PARACETAMOL (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 2 — TRANG 1272–1274):",
             "- Nhóm dược lý: Thuốc giảm đau, hạ sốt (dẫn xuất para-aminophenol; KHÔNG phải thuốc chống viêm không steroid - NSAID). Mã ATC: N02BE01.",
             "",
-            "1. LIỀU DÙNG ĐƯỜNG UỐNG & THẬN TRỌNG (TRANG 1273):",
-            "- Người lớn và trẻ em > 12 tuổi: Uống 0,5 - 1 g/lần, cách nhau 4 - 6 giờ nếu cần, tối đa 4 g/ngày (4.000 mg/ngày).",
-            "- Suy gan: Cần thận trọng khi dùng cho người bệnh suy giảm chức năng gan (riêng chống chỉ định suy gan nặng đối chiếu trực tiếp mục Chống chỉ định trên trang chuyên luận gốc).",
+            "1. CHỐNG CHỈ ĐỊNH & THẬN TRỌNG (TRANG 1272):",
+            "- Chống chỉ định: Người bệnh quá mẫn với paracetamol; Suy gan nặng.",
+            "- Thận trọng: Phải thận trọng khi dùng paracetamol cho người bị suy gan, suy thận, người nghiện rượu, suy dinh dưỡng mạn tính hoặc bị mất nước. Tránh dùng liều cao, dùng kéo dài và dùng theo đường tĩnh mạch cho người bị suy gan.",
             "",
-            "2. TƯƠNG TÁC THUỐC (TRANG 1273–1274):",
+            "2. LIỀU DÙNG ĐƯỜNG UỐNG (TRANG 1273):",
+            "- Người lớn và trẻ em > 12 tuổi: Uống 0,5 - 1 g/lần, cách nhau 4 - 6 giờ nếu cần, tối đa 4 g/ngày (4.000 mg/ngày).",
+            "",
+            "3. TƯƠNG TÁC THUỐC (TRANG 1273–1274):",
             "- Thuốc gây cảm ứng enzym gan (barbiturat, isoniazid, thuốc uống chống đông máu, zidovudin, amoxicilin + acid clavulanic, carbamazepin, rượu): có thể làm tăng độc tính cho gan.",
             "- Coumarin và dẫn chất indandion: dùng paracetamol liều cao dài ngày (4 g/ngày, ít nhất 4 ngày) làm tăng nhẹ tác dụng chống đông.",
             "- Phenothiazin kết hợp liệu pháp hạ nhiệt: có thể gây hạ thân nhiệt nghiêm trọng.",
@@ -1262,10 +1265,10 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
             "- Rượu uống nhiều và dài ngày: có thể tăng nguy cơ gây độc cho gan.",
             "- Thuốc chống co giật (phenytoin, barbiturat, carbamazepin): có thể làm tăng độc tính với gan (tiếp sang trang 1274).",
             "",
-            "3. QUÁ LIỀU & ĐỘC TÍNH GAN (TRANG 1274):",
-            "- Nhiễm độc do dùng 1 liều độc duy nhất (7,5 - 10 g ở người lớn) hoặc uống liều cao lặp lại; tích lũy chất chuyển hóa độc NAPQI có thể gây hoại tử tế bào gan cấp tính.",
+            "4. QUÁ LIỀU & ĐỘC TÍNH GAN (TRANG 1274):",
+            "- Nhiễm độc do dùng 1 liều độc duy nhất (7,5 - 10 g ở người lớn) hoặc uống liều cao lặp lại; tích lũy chất chuyển hóa độc NAPQI có thể gây tổn thương gan nặng và suy gan cấp tính.",
             "",
-            "4. PHÁC ĐỒ GIẢI ĐỘC ĐẶC HIỆU N-ACETYLCYSTEIN (TRANG 1274):",
+            "5. PHÁC ĐỒ GIẢI ĐỘC ĐẶC HIỆU N-ACETYLCYSTEIN (TRANG 1274):",
             "- Đường uống: Liều nạp ban đầu 140 mg/kg (hòa loãng dung dịch 5% với nước hoặc nước giải khát), sau đó tiếp tục cho 17 liều nữa, mỗi liều 70 mg/kg cách nhau 4 giờ/lần.",
             "- Đường truyền tĩnh mạch: Liều ban đầu 150 mg/kg pha trong 200 ml glucose 5% tiêm truyền trong 15 phút; sau đó truyền tiếp 50 mg/kg trong 500 ml glucose 5% trong 4 giờ; tiếp theo là 100 mg/kg trong 1 lít glucose 5% trong 16 giờ tiếp theo.\n"
         ]
@@ -1361,7 +1364,7 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
                 captured_lines.append(s)
 
     if captured_lines:
-        verbatim_parts.append("**Tóm tắt đối soát các mục rủi ro cao từ Dược thư Quốc gia Việt Nam (hệ thống xuất trực tiếp, vui lòng đối chiếu trang scan gốc bên dưới):**")
+        verbatim_parts.append("**Tóm tắt đối soát các mục rủi ro cao từ Dược thư Quốc gia Việt Nam (vui lòng đối chiếu trực tiếp trang scan gốc bên dưới):**")
         verbatim_parts.extend(captured_lines)
 
     verbatim_safety_block = ""
