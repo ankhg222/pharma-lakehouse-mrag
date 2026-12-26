@@ -938,10 +938,18 @@ def _ollama_sufficient_context_check(query: str, text_res: TextQueryResponse, gr
         logger.info(f"[SUFFICIENT-CTX] graph={graph_matched} query='{query[:50]}' -> '{raw_out}'")
         if up.startswith("PARTIAL"):
             missing = raw_out.split("|", 1)[1].strip() if "|" in raw_out else ""
-            # Bo qua neu missing rong hoac la tu thong thuong
-            if missing and len(missing) >= 2:
-                return "PARTIAL", missing
-            return "FULL", None
+            # Chống báo nhầm PARTIAL cho thuốc thật hoặc placeholder '<tên thuốc lạ>'
+            miss_norm = _norm_ascii(missing)
+            if (
+                not missing
+                or len(missing) < 2
+                or "<" in missing
+                or ">" in missing
+                or miss_norm in _CLOSED_WORLD_VOCAB
+                or any(tok in _CLOSED_WORLD_VOCAB for tok in re.findall(r"[a-z]{5,}", miss_norm))
+            ):
+                return "FULL", None
+            return "PARTIAL", missing
         if up.startswith("FULL") or up.startswith("YES"):
             return "FULL", None
         if up.startswith("NONE") or up.startswith("NO"):
