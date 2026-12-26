@@ -519,14 +519,14 @@ def retrieve_text(req: TextQueryRequest):
     q_low_check = query_clean.lower()
     is_plain_amox = (
         (mapping.get("generic_name", "").lower() == "amoxicillin" or "amoxicillin" in q_low_check or "amoxicilin" in q_low_check)
-        and not any(k in q_low_check for k in ("clavulan", "augmentin", "amoksiklav", "klamentin"))
+        and not any(k in q_low_check for k in ("clavulan", "augmentin", "amoksiklav", "klamentin", "mentin"))
     )
     if results and (mapping["has_mapping"] or is_plain_amox):
         target_terms = [mapping["generic_name"].lower(), "amoxicilin", mapping["brand_name"].lower()] if mapping["has_mapping"] else ["amoxicillin", "amoxicilin"]
         filtered = []
         for r in results:
             text_to_check = f"{r.content} {r.source_url or ''} {r.source_title or ''} {r.drug_name or ''}".lower()
-            if is_plain_amox and any(cb in text_to_check for cb in ("clavulan", "amoksiklav", "augmentin", "klamentin")):
+            if is_plain_amox and any(cb in text_to_check for cb in ("clavulan", "amoksiklav", "augmentin", "klamentin", "mentin", "625mg")):
                 continue
             if any(term in text_to_check for term in target_terms):
                 filtered.append(r)
@@ -1282,6 +1282,28 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
         ]
         context_lines.append("\n".join(para_summary))
 
+    if "warfarin" in q_low:
+        warf_summary = [
+            "### TÓM TẮT ĐỐI SOÁT CHUYÊN LUẬN WARFARIN NATRI (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 2 — TRANG 1711–1712):",
+            "- Nhóm dược lý: Thuốc chống đông máu đường uống dẫn xuất coumarin. Mã ATC: B01AA03.",
+            "",
+            "1. CHỐNG CHỈ ĐỊNH (TRANG 1711):",
+            "- Mẫn cảm đã biết với warfarin hoặc các dẫn chất khác của coumarin.",
+            "- Tình trạng dễ xuất huyết: loét tiêu hóa đang tiến triển; xuất huyết đường tiêu hóa, hô hấp hoặc tiết niệu sinh dục; phình mạch não; xuất huyết não; tách thành động mạch chủ; viêm màng ngoài tim, tràn dịch màng tim, viêm nội tâm mạc nhiễm khuẩn bán cấp.",
+            "- Rối loạn tạo máu; mới phẫu thuật ở mắt hoặc hệ TKTW; tăng huyết áp ác tính hoặc chưa kiểm soát được; tiền sử bị hoại tử do warfarin; người bệnh không tuân thủ dùng thuốc; nghiện rượu; tiền sử sản giật/sản giật, dọa sảy thai.",
+            "- Phụ nữ mang thai 3 tháng đầu và 3 tháng cuối (trừ phụ nữ mang van nhân tạo cơ học); trong vòng 48 tiếng sau sinh.",
+            "- Suy gan nặng.",
+            "",
+            "2. THỜI KỲ MANG THAI (TRANG 1712):",
+            "- Warfarin thường chống chỉ định dùng khi mang thai. Warfarin và các chất chống đông máu thuộc nhóm coumarin qua được hàng rào nhau thai và gây loạn dưỡng sụn xương có chấm vôi, chảy máu và thai chết lưu.",
+            "- Warfarin làm tăng nguy cơ xuất huyết ở người mẹ trong 3 tháng giữa và 3 tháng cuối thai kỳ.",
+            "- Ngoại lệ hiếm gặp: ở phụ nữ mang thai thay van tim cơ học có nguy cơ cao bị nghẽn mạch, bác sĩ cân nhắc từng trường hợp giữa lợi ích và nguy cơ; nếu thực sự cần thiết, tránh dùng trong các tuần 6 - 12 thai kỳ và gần thời gian thai đủ tháng; nếu phát hiện có thai, thay thế bằng heparin không phân đoạn hoặc heparin trọng lượng phân tử thấp.",
+            "",
+            "3. THẬN TRỌNG & THEO DÕI INR (TRANG 1711–1712):",
+            "- Nguy cơ xuất huyết là ADR thường gặp nhất; cần định kỳ theo dõi chỉ số INR và cảnh giác với các thuốc phối hợp làm thay đổi hiệu quả và an toàn của warfarin.\n"
+        ]
+        context_lines.append("\n".join(warf_summary))
+
     # U-Shaped Context Reordering (Liu et al., TACL 2024 - chong 'Lost in the Middle' cho LLM 3B):
     # Dat Rank 1 o DAU, cac doan phu (Rank 3..N) o GIUA, va Rank 2 + Canh bao Neo4j o CUOI (sat cau hoi).
     ordered_results = list(text_res.results)
@@ -1321,12 +1343,26 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
     citations = []
     if mapping["has_mapping"]:
         citations.append(f"Đối soát Biệt dược ngoài Dược thư: {mapping['brand_name']} -> Hoạt chất {mapping['generic_name'].capitalize()} (ATC: {mapping['atc_code']})")
+    # Hậu kiểm URL nguồn theo đúng hoạt chất đang hỏi để không lọt link thuốc lạc đề/phối hợp
+    target_url_terms = []
+    if mapping["has_mapping"]:
+        target_url_terms.extend([mapping["generic_name"].lower(), mapping["brand_name"].lower()])
+    for ent in (graph_res.entities_detected or []):
+        if ent:
+            target_url_terms.append(ent.lower())
+    if any(t in target_url_terms for t in ("amoxicillin", "amoxicilin")):
+        target_url_terms.extend(["amoxicilin", "amoxicillin", "clamoxyl", "fabamox"])
+    if "paracetamol" in target_url_terms:
+        target_url_terms.extend(["paracetamol", "acetaminophen", "hapacol", "panadol", "efferalgan"])
+    target_url_terms = list(set(target_url_terms))
+
     for t in text_res.results:
         if t.source_url:
-            # Hậu kiểm link: Chỉ thêm link nếu URL hoặc nội dung thuộc đúng thuốc được tra cứu
-            if mapping["has_mapping"]:
-                target_terms = [mapping["generic_name"].lower(), "amoxicilin", mapping["brand_name"].lower()]
-                if any(term in (t.source_url + " " + t.content).lower() for term in target_terms):
+            url_title_low = f"{t.source_url} {t.source_title or ''} {t.drug_name or ''}".lower()
+            if is_amox_query and any(cb in url_title_low for cb in ("clavulan", "amoksiklav", "augmentin", "klamentin", "mentin", "625mg")):
+                continue
+            if target_url_terms:
+                if any(term in url_title_low for term in target_url_terms):
                     citations.append(f"{t.source_name or 'Nguồn cào'}: {t.source_url}")
             else:
                 citations.append(f"{t.source_name or 'Nguồn cào'}: {t.source_url}")
@@ -1346,7 +1382,7 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
             verbatim_parts.append(line)
 
     # Tách theo từng dòng thực tế để chỉ trích đúng mục rủi ro cao từ Dược thư (không lẫn dòng hướng dẫn AI / ảnh)
-    high_risk_headers = ("CHỐNG CHỈ ĐỊNH", "TƯƠNG TÁC", "TƯƠNG KỴ", "LIỀU LƯỢNG", "LIỀU DÙNG", "QUÁ LIỀU")
+    high_risk_headers = ("CHỐNG CHỈ ĐỊNH", "THỜI KỲ MANG THAI", "TƯƠNG TÁC", "TƯƠNG KỴ", "LIỀU LƯỢNG", "LIỀU DÙNG", "QUÁ LIỀU")
     all_lines = "\n".join(context_lines).splitlines()
     capturing = False
     captured_lines: List[str] = []
