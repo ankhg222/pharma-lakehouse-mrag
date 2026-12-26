@@ -1346,39 +1346,44 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
     if mapping["has_mapping"]:
         citations.append(f"Đối soát Biệt dược ngoài Dược thư: {mapping['brand_name']} -> Hoạt chất {mapping['generic_name'].capitalize()} (ATC: {mapping['atc_code']})")
 
-    # Chính sách Nguồn chính thống ưu tiên (Primary-Source-First):
-    # - Khi đã có trang scan Dược thư Quốc gia Việt Nam gốc cho chuyên luận hoạt chất đơn chất,
-    #   ưu tiên dẫn nguồn chính thức từ Dược thư (tránh lẫn các link bán lẻ biệt dược phối hợp như Hapacol Flu, Panadol Extra, Iba-mentin).
-    # - Chỉ bổ sung link nhà thuốc khi chưa có ảnh Dược thư gốc, và luôn lọc chặt thuốc phối hợp.
-    combo_url_blacklist = ("clavulan", "amoksiklav", "augmentin", "klamentin", "mentin", "625mg", "-flu", "flu-", "cold", "extra", "plus", "codein", "cafein", "caffeine", "clorpheniramin")
-    asks_combo = any(k in q_low for k in ("clavulan", "augmentin", "extra", "flu", "cold", "codein", "cafein"))
-    if not image_res.images:
-        target_url_terms = []
-        if mapping["has_mapping"]:
-            target_url_terms.extend([mapping["generic_name"].lower(), mapping["brand_name"].lower()])
-        for ent in (graph_res.entities_detected or []):
-            if ent:
-                target_url_terms.append(ent.lower())
-        target_url_terms = list(set(target_url_terms))
-        for t in text_res.results:
-            if t.source_url:
-                url_title_low = f"{t.source_url} {t.source_title or ''} {t.drug_name or ''}".lower()
-                if (not asks_combo) and any(cb in url_title_low for cb in combo_url_blacklist):
-                    continue
-                if target_url_terms:
-                    if any(term in url_title_low for term in target_url_terms):
-                        citations.append(f"{t.source_name or 'Nguồn đối soát'}: {t.source_url}")
-                else:
-                    citations.append(f"{t.source_name or 'Nguồn đối soát'}: {t.source_url}")
-
+    # 1. Nguồn chính thống ưu tiên hàng đầu: Trang scan Dược thư Quốc gia Việt Nam 2022
     if image_res.images:
         for img in sorted(image_res.images, key=lambda x: x.page_number):
-            # Ưu tiên số trang in thực tế trong caption (vd: TRANG 1711) nếu khác số thứ tự ảnh PDF (832)
             m_pg = re.search(r"TRANG\s+(\d+)", img.caption or "", flags=re.IGNORECASE)
             printed_pg = m_pg.group(1) if m_pg else str(img.page_number)
             citations.append(f"Dược thư Quốc gia Việt Nam 2022 - Trang {printed_pg} (Ảnh scan gốc khoanh đỏ)")
 
-    # Khử trùng lặp nhưng giữ đúng thứ tự trang (không dùng set() làm đảo lộn thứ tự)
+    # 2. Nguồn đối soát đa kênh từ Data Lakehouse (Long Châu, Pharmacity, Thuốc Biệt Dược, Trung Tâm Thuốc):
+    # Luôn lọc chặt theo đúng hoạt chất đơn chất đang hỏi, loại sạch thuốc phối hợp (Flu/Extra/Cold/Clavulanic/Mentin...)
+    combo_url_blacklist = (
+        "clavulan", "amoksiklav", "augmentin", "klamentin", "mentin", "625mg",
+        "-flu", "flu-", "cold", "extra", "plus", "codein", "cafein", "caffeine", "clorpheniramin",
+    )
+    asks_combo = any(k in q_low for k in ("clavulan", "augmentin", "extra", "flu", "cold", "codein", "cafein"))
+    target_url_terms = []
+    if mapping["has_mapping"]:
+        target_url_terms.extend([mapping["generic_name"].lower(), mapping["brand_name"].lower()])
+    for ent in (graph_res.entities_detected or []):
+        if ent:
+            target_url_terms.append(ent.lower())
+    if any(t in target_url_terms for t in ("amoxicillin", "amoxicilin")):
+        target_url_terms.extend(["amoxicilin", "amoxicillin", "clamoxyl", "fabamox"])
+    if "paracetamol" in target_url_terms:
+        target_url_terms.extend(["paracetamol", "acetaminophen", "panadol", "hapacol", "efferalgan"])
+    target_url_terms = list(set(target_url_terms))
+
+    for t in text_res.results:
+        if t.source_url:
+            url_title_low = f"{t.source_url} {t.source_title or ''} {t.drug_name or ''}".lower()
+            if (not asks_combo) and any(cb in url_title_low for cb in combo_url_blacklist):
+                continue
+            if target_url_terms:
+                if any(term in url_title_low for term in target_url_terms):
+                    citations.append(f"Tham khảo nhà thuốc ({t.source_name or 'Lakehouse'}): {t.source_url}")
+            else:
+                citations.append(f"Tham khảo nhà thuốc ({t.source_name or 'Lakehouse'}): {t.source_url}")
+
+    # Khử trùng lặp nhưng giữ đúng thứ tự (Dược thư gốc ở trên, link nhà thuốc sạch ở dưới)
     citations = list(dict.fromkeys(citations))
 
     # Khối trích nguyên văn (Extractive-First / VerbatimRAG): không giao cho LLM 3B viết lại các mục rủi ro cao
