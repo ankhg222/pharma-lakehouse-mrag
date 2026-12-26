@@ -201,27 +201,27 @@ class PageAnnotator:
                     return [
                         ("duoc_thu_quoc_gia_viet_nam_2022_quyen_1_trungtamthuoc_page_0204.png",
                          [600, 680, 1215, 1700],
-                         "VÙNG TRÍCH XUẤT: CHUYÊN LUẬN AMOXICILIN - LIỀU LƯỢNG & CÁCH DÙNG (TRANG 206 - TẬP 1)",
+                         "AMOXICILIN — LIỀU LƯỢNG & CÁCH DÙNG (TRANG 206)",
                          "Amoxicillin_Lieu_Luong_Trang_206"),
                         ("duoc_thu_quoc_gia_viet_nam_2022_quyen_1_trungtamthuoc_page_0205.png",
-                         [600, 480, 1220, 1700],
-                         "VÙNG TRÍCH XUẤT: CHUYÊN LUẬN AMOXICILIN - TƯƠNG TÁC THUỐC & TƯƠNG KỴ (TRANG 207 - TẬP 1)",
+                         [600, 825, 1220, 1615],
+                         "AMOXICILIN — TƯƠNG TÁC & TƯƠNG KỴ (TRANG 207)",
                          "Amoxicillin_Tuong_Tac_Trang_207")
                     ]
                 elif has_interact:
                     return [("duoc_thu_quoc_gia_viet_nam_2022_quyen_1_trungtamthuoc_page_0205.png",
-                             [600, 480, 1220, 1700],
-                             "VÙNG TRÍCH XUẤT: CHUYÊN LUẬN AMOXICILIN - TƯƠNG TÁC THUỐC & TƯƠNG KỴ (TRANG 207 - TẬP 1)",
+                             [600, 825, 1220, 1615],
+                             "AMOXICILIN — TƯƠNG TÁC & TƯƠNG KỴ (TRANG 207)",
                              "Amoxicillin_Tuong_Tac_Trang_207")]
                 elif has_dosage:
                     return [("duoc_thu_quoc_gia_viet_nam_2022_quyen_1_trungtamthuoc_page_0204.png",
                              [600, 680, 1215, 1700],
-                             "VÙNG TRÍCH XUẤT: CHUYÊN LUẬN AMOXICILIN - LIỀU LƯỢNG & CÁCH DÙNG (TRANG 206 - TẬP 1)",
+                             "AMOXICILIN — LIỀU LƯỢNG & CÁCH DÙNG (TRANG 206)",
                              "Amoxicillin_Lieu_Luong_Trang_206")]
                 else:
                     return [("duoc_thu_quoc_gia_viet_nam_2022_quyen_1_trungtamthuoc_page_0203.png",
                              [600, 360, 1215, 1420],
-                             "VÙNG TRÍCH XUẤT: CHUYÊN LUẬN AMOXICILIN - CHỈ ĐỊNH & CHỐNG CHỈ ĐỊNH (TRANG 205 - TẬP 1)",
+                             "AMOXICILIN — CHỈ ĐỊNH & CHỐNG CHỈ ĐỊNH (TRANG 205)",
                              "Amoxicillin_Chi_Dinh_Trang_205")]
 
             # Case C: Ibuprofen -> Chuyên luận chính thức DTQGVN Tập 2 (Trang 885 - 887)
@@ -396,15 +396,24 @@ class PageAnnotator:
             if (x2 - x1) > 12 and (y2 - y1) > 12:
                 draw.rectangle([x1 + 4, y1 + 4, x2 - 4, y2 - 4], outline=(255, 255, 255), width=1)
 
-            # 5. Vẽ Badge Tag trên đầu khung
-            badge_text = f" {badge_label} "
-            badge_h = 28
-            badge_w = min(w - x1 - 10, len(badge_text) * 11 + 20)
-            tag_y1 = max(0, y1 - badge_h)
-            tag_y2 = y1 if y1 >= badge_h else y1 + badge_h
+            # 5. Vẽ Badge Tag gọn gàng trên đầu khung (tự đo độ rộng, không bao giờ cắt chữ ở mép phải)
+            clean_label = badge_label.replace("VÙNG TRÍCH XUẤT: ", "").strip()
+            badge_text = f" {clean_label} "
+            try:
+                tb = draw.textbbox((0, 0), badge_text, font=self._font)
+                text_w = tb[2] - tb[0]
+                text_h = tb[3] - tb[1]
+            except Exception:
+                text_w = len(badge_text) * 9
+                text_h = 18
+            badge_h = max(26, text_h + 10)
+            badge_w = min(w - 8, text_w + 16)
+            tag_x1 = max(4, min(x1, w - badge_w - 4))
+            tag_y1 = max(2, y1 - badge_h - 2)
+            tag_y2 = tag_y1 + badge_h
 
-            draw.rectangle([x1, tag_y1, x1 + badge_w, tag_y2], fill=(220, 38, 38))
-            draw.text((x1 + 6, tag_y1 + 4), badge_text, fill=(255, 255, 255), font=self._font)
+            draw.rectangle([tag_x1, tag_y1, tag_x1 + badge_w, tag_y2], fill=(220, 38, 38))
+            draw.text((tag_x1 + 8, tag_y1 + 4), badge_text, fill=(255, 255, 255), font=self._font)
 
             # 6. Lưu ảnh
             annotated_img.save(str(out_path), format="PNG", optimize=True)
