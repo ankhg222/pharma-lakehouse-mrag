@@ -1199,27 +1199,26 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
                 "- Chống chỉ định: Người có tiền sử quá mẫn với amoxicilin, bất kỳ penicilin nào hoặc tiền sử phản ứng quá mẫn tức thì nghiêm trọng (sốc phản vệ) với các kháng sinh beta-lactam khác.",
                 "- Thận trọng: Phải điều tra kỹ tiền sử dị ứng; thận trọng khi xuất hiện tiêu chảy do nguy cơ viêm đại tràng giả mạc do Clostridium difficile; nguy cơ bội nhiễm nấm Candida khi dùng kéo dài; theo dõi định kỳ chức năng gan, thận và công thức máu khi điều trị dài ngày.",
                 "",
-                "3. LIỀU LƯỢNG VÀ CÁCH DÙNG ĐƯỜNG UỐNG CHUẨN XÁC (TRANG 206):",
-                "- Cách dùng: Uống trong hoặc xa bữa ăn (thức ăn không làm giảm hấp thu). Dạng bột pha hỗn dịch hoàn nguyên với nước thành 125 mg/5 mL hoặc 250 mg/5 mL, dùng ngay.",
-                "- Người lớn và trẻ em từ 12 tuổi trở lên: 500 mg mỗi 8 giờ (3 lần/ngày); đối với các nhiễm khuẩn nặng có thể tăng liều tới 1 g mỗi 8 giờ.",
-                "- Trẻ em (phân liều cụ thể theo độ tuổi):",
-                "  * Trẻ từ 1 đến 11 tháng tuổi: 125 mg mỗi 8 giờ (có thể tăng liều tới 30 mg/kg mỗi 8 giờ khi cần).",
-                "  * Trẻ từ 1 đến 4 tuổi: 250 mg mỗi 8 giờ (có thể tăng liều tới 30 mg/kg mỗi 8 giờ khi cần).",
-                "  * Trẻ từ 5 đến 11 tuổi: 500 mg mỗi 8 giờ (có thể tăng liều tới 30 mg/kg mỗi 8 giờ khi cần, nhưng không vượt quá 1 g mỗi liều).",
-                "",
-                "4. TƯƠNG TÁC THUỐC VÀ LỜI DÈ DẶT CỦA NGUỒN NGUYÊN BẢN (TRANG 207):",
-                "- Methotrexat: Amoxicilin làm giảm độ thanh thải thận, dẫn đến tăng nồng độ và tăng độc tính của methotrexat (độc tính trên tiêu hóa và huyết học). Nên tránh phối hợp; nếu bắt buộc phải dùng đồng thời, cần cân nhắc giảm liều, giám sát nồng độ trong máu và độc tính của methotrexat.",
-                "- Probenecid: Giảm bài tiết amoxicilin tại ống thận, dẫn đến tăng nồng độ thuốc trong huyết tương và kéo dài nửa đời thải trừ của amoxicilin.",
-                "- Alopurinol: Dùng phối hợp làm tăng rõ rệt tỷ lệ phát ban ngoài da.",
-                "- Thuốc chống đông máu nhóm coumarin (như warfarin): Có thể dẫn đến thay đổi INR / thời gian prothrombin, mặc dù tương tác này chưa được chứng minh chắc chắn trong các nghiên cứu; cần theo dõi định kỳ chỉ số INR khi phối hợp.",
-                "- Kháng sinh nhóm tetracyclin: Tác dụng kìm khuẩn của tetracyclin có thể làm giảm tác dụng diệt khuẩn của penicilin khi dùng đồng thời. Tránh sử dụng phối hợp.",
-                "- Thuốc tránh thai đường uống (chứa estrogen): Sử dụng đồng thời có thể làm giảm hiệu quả tránh thai. Tuy nhiên, ý nghĩa lâm sàng của tương tác này chưa được thiết lập chắc chắn trong các nghiên cứu.",
-                "",
-                "5. MỤC TƯƠNG KỴ DUNG DỊCH TIÊM (TRANG 207):",
-                "- Không trộn dung dịch tiêm amoxicilin với bất kỳ thuốc nào trong cùng một bơm tiêm.",
-                "- Không được trộn amoxicilin với các chế phẩm máu, dịch truyền chứa protein hoặc nhũ dịch lipid.",
-                "- Không trộn lẫn amoxicilin và aminoglycosid vào cùng một xy lanh, cùng một chai dịch truyền hoặc qua cùng một bộ dây truyền (do hoạt tính của aminoglycosid có thể giảm).",
-                "- Không trộn amoxicilin với glucose, dextran hoặc bicarbonat.",
+            "3. LIỀU LƯỢNG VÀ CÁCH DÙNG ĐƯỜNG UỐNG (TRANG 206):",
+            "- Cách dùng: Amoxicilin có thể uống trong bữa ăn hoặc xa bữa ăn. Dạng bột pha hỗn dịch uống cần được hoàn nguyên ngay trước khi sử dụng bằng cách thêm nước để thu được hỗn dịch chứa 125 mg hoặc 250 mg amoxicilin trong 5 mL, dùng ngay sau khi trộn.",
+            "- Người lớn và trẻ em >= 12 tuổi: 500 mg mỗi 8 giờ, có thể tăng liều tới 1 g mỗi 8 giờ trong các nhiễm khuẩn nặng.",
+            "- Trẻ em (phân liều cụ thể theo độ tuổi):",
+            "  * Trẻ từ 1 - 11 tháng tuổi: 125 mg mỗi 8 giờ, khi cần có thể tăng liều tới 30 mg/kg mỗi 8 giờ.",
+            "  * Trẻ từ 1 - 4 tuổi: 250 mg mỗi 8 giờ, khi cần có thể tăng liều tới 30 mg/kg mỗi 8 giờ.",
+            "  * Trẻ từ 5 - 11 tuổi: 500 mg mỗi 8 giờ, khi cần có thể tăng liều tới 30 mg/kg mỗi 8 giờ (tối đa 1 g mỗi liều).",
+            "",
+            "4. TƯƠNG TÁC THUỐC (TRANG 207):",
+            "- Alopurinol: Tăng nguy cơ phát ban.",
+            "- Thuốc chống đông máu nhóm coumarin: Có thể dẫn đến thay đổi INR, mặc dù tương tác này chưa được chứng minh trong các nghiên cứu.",
+            "- Methotrexat: Amoxicilin có thể làm giảm độ thanh thải thận, dẫn đến tăng nồng độ và tăng độc tính của methotrexat (độc tính trên tiêu hóa và huyết học). Nên tránh sử dụng đồng thời hai thuốc này. Nếu bắt buộc phải dùng đồng thời, cân nhắc giảm liều, giám sát nồng độ trong máu và độc tính của methotrexat.",
+            "- Probenecid: Giảm bài tiết amoxicilin tại ống thận, dẫn đến tăng nồng độ thuốc trong huyết tương và kéo dài nửa đời thải trừ của amoxicilin.",
+            "- Tetracyclin: Các kháng sinh nhóm tetracyclin có thể làm giảm tác dụng diệt khuẩn của penicilin khi dùng đồng thời. Tránh sử dụng phối hợp amoxicilin và các tetracyclin.",
+            "- Thuốc tránh thai đường uống: Sử dụng đồng thời amoxicilin với các thuốc tránh thai đường uống chứa estrogen có thể làm giảm hiệu quả tránh thai. Tuy nhiên, ý nghĩa lâm sàng của tương tác chưa được thiết lập.",
+            "",
+            "5. TƯƠNG KỴ (TRANG 207):",
+            "- Không được trộn chung dung dịch tiêm amoxicilin với bất kỳ thuốc nào trong cùng bơm tiêm.",
+            "- Không được trộn amoxicilin với các chế phẩm máu, dịch truyền protein hoặc nhũ dịch lipid truyền tĩnh mạch. Nếu thuốc được kê cùng aminoglycosid, không được trộn lẫn hai kháng sinh vào cùng xy lanh, cùng chai dịch truyền hoặc cùng bộ dây truyền do hoạt tính của aminoglycosid có thể giảm.",
+            "- Không được trộn amoxicilin với glucose, dextran hoặc bicarbonat.",
                 "",
                 "6. LƯU Ý MINH BẠCH NGUỒN GỐC (DATA PROVENANCE):",
                 "- Dược thư Quốc gia Việt Nam biên soạn chuyên luận chính thức theo tên hoạt chất gốc AMOXICILIN.",
@@ -1249,9 +1248,17 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
     if any(w in q_low for w in ["paracetamol", "panadol", "efferalgan", "hapacol"]):
         para_summary = [
             "### DỮ LIỆU ĐỐI SOÁT CHUYÊN LUẬN PARACETAMOL (DƯỢC THƯ QUỐC GIA VIỆT NAM TẬP 2):",
-            "1. TƯƠNG TÁC RƯỢU & THUỐC CẢM ỨNG ENZYM GAN (TRANG 1273): Uống rượu quá nhiều và dài ngày có thể làm tăng nguy cơ paracetamol gây độc cho gan. Thuốc cảm ứng enzym gan (phenobarbital, phenytoin, carbamazepin, isoniazid) làm tăng chuyển hóa paracetamol thành chất chuyển hóa độc NAPQI gây hoại tử tế bào gan.",
-            "2. QUÁ LIỀU & ĐỘC TÍNH GAN (TRANG 1274): Nhiễm độc do dùng 1 liều độc duy nhất (7,5 - 10 g ở người lớn) hoặc uống liều cao lặp lại. Triệu chứng ban đầu: buồn nôn, nôn, đau bụng trong 2-3 giờ đầu. Tổn thương gan rõ rệt sau 2-4 ngày, men gan aminotransferase tăng rất cao, bilirubin tăng, kéo dài thời gian prothrombin, suy gan cấp tính.",
-            "3. PHÁC ĐỒ GIẢI ĐỘC ĐẶC HIỆU N-ACETYLCYSTEIN (TRANG 1274): Cần dùng càng sớm càng tốt, hiệu quả nhất trong vòng 8-10 giờ đầu sau khi uống thuốc (vẫn có ích nếu cho trước 36 giờ):",
+            "1. LIỀU DÙNG ĐƯỜNG UỐNG & LIỀU TỐI ĐA (TRANG 1272):",
+            "- Người lớn và trẻ em > 12 tuổi: Uống 0,5 - 1 g/lần, cách nhau 4 - 6 giờ nếu cần, tối đa 4 g/ngày (4.000 mg/ngày).",
+            "- Người suy gan nặng: Chống chỉ định do nguy cơ hoại tử tế bào gan không phục hồi bởi chất chuyển hóa độc NAPQI.",
+            "",
+            "2. TƯƠNG TÁC RƯỢU & THUỐC CẢM ỨNG ENZYM GAN (TRANG 1273):",
+            "- Uống rượu quá nhiều và dài ngày có thể làm tăng nguy cơ paracetamol gây độc cho gan. Thuốc cảm ứng enzym gan (phenobarbital, phenytoin, carbamazepin, isoniazid) làm tăng chuyển hóa paracetamol thành chất chuyển hóa độc NAPQI gây hoại tử tế bào gan.",
+            "",
+            "3. QUÁ LIỀU & ĐỘC TÍNH GAN (TRANG 1274):",
+            "- Nhiễm độc do dùng 1 liều độc duy nhất (7,5 - 10 g ở người lớn) hoặc uống liều cao lặp lại. Triệu chứng ban đầu: buồn nôn, nôn, đau bụng trong 2-3 giờ đầu. Tổn thương gan rõ rệt sau 2-4 ngày, men gan aminotransferase tăng rất cao, bilirubin tăng, kéo dài thời gian prothrombin, suy gan cấp tính.",
+            "",
+            "4. PHÁC ĐỒ GIẢI ĐỘC ĐẶC HIỆU N-ACETYLCYSTEIN (TRANG 1274):",
             "- Đường uống: Liều nạp ban đầu 140 mg/kg (hòa loãng dung dịch 5% với nước hoặc nước giải khát), sau đó tiếp tục cho 17 liều nữa, mỗi liều 70 mg/kg cách nhau 4 giờ/lần.",
             "- Đường truyền tĩnh mạch: Liều ban đầu 150 mg/kg pha trong 200 ml glucose 5% tiêm truyền trong 15 phút; sau đó truyền tiếp 50 mg/kg trong 500 ml glucose 5% trong 4 giờ; tiếp theo là 100 mg/kg trong 1 lít glucose 5% trong 16 giờ tiếp theo.\n"
         ]
@@ -1321,7 +1328,7 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
             verbatim_parts.append(line)
 
     # Tách theo từng dòng thực tế để chỉ trích đúng mục rủi ro cao từ Dược thư (không lẫn dòng hướng dẫn AI / ảnh)
-    high_risk_headers = ("CHỐNG CHỈ ĐỊNH", "TƯƠNG TÁC THUỐC", "TƯƠNG KỴ", "LIỀU LƯỢNG")
+    high_risk_headers = ("CHỐNG CHỈ ĐỊNH", "TƯƠNG TÁC", "TƯƠNG KỴ", "LIỀU LƯỢNG", "LIỀU DÙNG", "QUÁ LIỀU")
     all_lines = "\n".join(context_lines).splitlines()
     capturing = False
     captured_lines: List[str] = []
@@ -1335,7 +1342,8 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
         if is_numbered_hdr:
             if any(h in s_up for h in high_risk_headers):
                 capturing = True
-                captured_lines.append(f"**{s}**")
+                clean_hdr = re.sub(r"^\d+\.\s*", "", s)
+                captured_lines.append(f"**{clean_hdr}**")
             else:
                 capturing = False
             continue
@@ -1346,8 +1354,8 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
                 captured_lines.append(s)
 
     if captured_lines:
-        verbatim_parts.append("**Trích nguyên văn mục rủi ro cao từ Dược thư (không qua LLM viết lại):**")
-        verbatim_parts.extend(captured_lines[:20])
+        verbatim_parts.append("**Trích lục nguyên văn các mục rủi ro cao từ Dược thư Quốc gia Việt Nam:**")
+        verbatim_parts.extend(captured_lines)
 
     verbatim_safety_block = ""
     if verbatim_parts:
