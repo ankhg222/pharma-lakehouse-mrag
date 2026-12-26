@@ -1734,6 +1734,27 @@ def verify_generated_answer(answer: str, context: str, query: str = "") -> Dict[
     is_grounded = (len(hallucinated_entities) == 0 and len(ungrounded_dosages) == 0)
     verified_answer = ans
 
+    # 3. Bộ lọc ký tự CJK (tiếng Trung/Nhật/Hàn) rò rỉ từ mô hình Qwen2.5 cục bộ
+    cjk_matches = re.findall(r"[\u4e00-\u9fff\u3400-\u4dbf]+", verified_answer)
+    if cjk_matches:
+        verified_answer = re.sub(r"[\u4e00-\u9fff\u3400-\u4dbf]+", "", verified_answer)
+        verified_answer = re.sub(r"\(\s*\)", "", verified_answer)
+        verified_answer = re.sub(r"[ \t]{2,}", " ", verified_answer)
+
+    # 4. Kiểm tra sai lệch nhịp liều (vd: ngữ cảnh ghi "mg/kg mỗi 8 giờ" nhưng LLM đổi thành "mg/kg/ngày" hoặc "ngày dùng tổng cộng ... mg/kg")
+    interval_mismatch = False
+    ctx_has_mgkg_per_hour = bool(re.search(r"mg/kg\s*(?:mỗi|moi|cách|cach)\s*\d+\s*giờ", ctx, flags=re.IGNORECASE))
+    ctx_has_mgkg_per_day = bool(re.search(r"mg/kg\s*(?:/\s*ngày|mỗi\s*ngày|trong\s*ngày)", ctx, flags=re.IGNORECASE))
+    if ctx_has_mgkg_per_hour and not ctx_has_mgkg_per_day:
+        for ln in verified_answer.splitlines():
+            ln_low = ln.lower()
+            if "mg/kg" in ln_low and any(k in ln_low for k in ("/ngày", "mỗi ngày", "ngày dùng tổng cộng", "tổng cộng không quá")):
+                interval_mismatch = True
+                break
+
+    if interval_mismatch:
+        is_grounded = False
+
     if not is_grounded:
         # Dọn các thực thể bịa nằm trong dấu ngoặc đơn kiểu "Amoxicillin (Amikacin)"
         for ent in hallucinated_entities:
@@ -1755,8 +1776,12 @@ def verify_generated_answer(answer: str, context: str, query: str = "") -> Dict[
             warnings_lines.append(
                 f"> - Phát hiện chỉ số liều lượng **chưa đối chiếu được trong đoạn trích nguồn**: **{', '.join(ungrounded_dosages)}**."
             )
+        if interval_mismatch:
+            warnings_lines.append(
+                "> - Phát hiện **nguy cơ sai lệch nhịp liều** (mô hình diễn giải liều `mg/kg` theo *ngày* thay vì *mỗi 8 giờ* như trong ngữ cảnh Dược thư)."
+            )
         warnings_lines.append(
-            "> - Vui lòng **đối chiếu trực tiếp trang Dược thư gốc đã khoanh đỏ** bên dưới hoặc tham vấn Bác sĩ/Dược sĩ."
+            "> - Vui lòng **đối chiếu trực tiếp khối Tóm tắt Đối soát & trang Dược thư gốc đã khoanh đỏ** bên dưới hoặc tham vấn Bác sĩ/Dược sĩ."
         )
         verified_answer = "\n".join(warnings_lines) + "\n\n" + verified_answer
 
