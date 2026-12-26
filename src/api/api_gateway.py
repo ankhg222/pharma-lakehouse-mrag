@@ -251,6 +251,7 @@ class UnifiedQueryResponse(BaseModel):
     partial_warning: Optional[str] = None
     sanitized_query: Optional[str] = None
     safety_alert: Optional[str] = None
+    verbatim_safety_block: str = ""
     formatted_context: str
     clinical_facts: List[ClinicalFact]
     referenced_images: List[ImageResult]
@@ -514,12 +515,19 @@ def retrieve_text(req: TextQueryRequest):
             k_dense=60,
         )
 
-    # 3. Hậu kiểm nghiêm ngặt: Lọc bỏ các chunk thuốc lạc đề (ví dụ Topamax, Cotrim...)
+    # 3. Hậu kiểm nghiêm ngặt: Lọc bỏ các chunk thuốc lạc đề hoặc thuốc phối hợp sai chuyên luận
     if mapping["has_mapping"] and results:
+        q_low_check = query_clean.lower()
+        exclude_combo = (
+            mapping["generic_name"].lower() == "amoxicillin"
+            and not any(k in q_low_check for k in ("clavulan", "augmentin", "amoksiklav", "klamentin"))
+        )
         target_terms = [mapping["generic_name"].lower(), "amoxicilin", mapping["brand_name"].lower()]
         filtered = []
         for r in results:
             text_to_check = f"{r.content} {r.source_url or ''} {r.source_title or ''} {r.drug_name or ''}".lower()
+            if exclude_combo and any(cb in text_to_check for cb in ("clavulan", "amoksiklav", "augmentin", "klamentin")):
+                continue
             if any(term in text_to_check for term in target_terms):
                 filtered.append(r)
         if filtered:
@@ -1296,6 +1304,50 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
         for img in image_res.images:
             citations.append(f"Dược thư Quốc gia Việt Nam 2022 - Trang {img.page_number} (Ảnh scan gốc khoanh đỏ)")
 
+    # Khối trích nguyên văn (Extractive-First / VerbatimRAG): không giao cho LLM 3B viết lại các mục rủi ro cao
+    verbatim_parts: List[str] = []
+    if graph_res.facts_found:
+        verbatim_parts.append("**Cảnh báo cấu trúc từ Đồ thị Tri thức (Neo4j):**")
+        for fct in graph_res.facts_found[:6]:
+            fct_desc = getattr(fct, "description", None) or getattr(fct, "detail", None) or getattr(fct, "warning", "") or ""
+            line = f"- **[{fct.fact_type}] {fct.subject} → {fct.object}**"
+            if fct_desc:
+                line += f": {fct_desc}"
+            verbatim_parts.append(line)
+
+    # Tách theo từng dòng thực tế để chỉ trích đúng mục rủi ro cao từ Dược thư (không lẫn dòng hướng dẫn AI / ảnh)
+    high_risk_headers = ("CHỐNG CHỈ ĐỊNH", "TƯƠNG TÁC THUỐC", "TƯƠNG KỴ", "LIỀU LƯỢNG")
+    all_lines = "\n".join(context_lines).splitlines()
+    capturing = False
+    captured_lines: List[str] = []
+    for raw_ln in all_lines:
+        s = raw_ln.strip()
+        s_up = s.upper()
+        if s_up.startswith(("### ", "- HƯỚNG DẪN", "- ẢNH MINH CHỨNG", "- LINK XEM", "[1]", "[2]", "[3]", "[4]", "[5]")):
+            capturing = False
+            continue
+        is_numbered_hdr = len(s) > 2 and s[0].isdigit() and s[1] == "."
+        if is_numbered_hdr:
+            if any(h in s_up for h in high_risk_headers):
+                capturing = True
+                captured_lines.append(f"**{s}**")
+            else:
+                capturing = False
+            continue
+        if capturing:
+            if not s:
+                capturing = False
+            elif s.startswith(("- ", "* ")):
+                captured_lines.append(s)
+
+    if captured_lines:
+        verbatim_parts.append("**Trích nguyên văn mục rủi ro cao từ Dược thư (không qua LLM viết lại):**")
+        verbatim_parts.extend(captured_lines[:20])
+
+    verbatim_safety_block = ""
+    if verbatim_parts:
+        verbatim_safety_block = "### Trích lục Nguyên văn An toàn & Tương tác (Extractive-First)\n" + "\n".join(verbatim_parts)
+
     return UnifiedQueryResponse(
         query=req.query,
         rewritten_query=rewritten_q,
@@ -1305,6 +1357,7 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
         partial_warning=partial_warning,
         sanitized_query=sanitized_query,
         safety_alert=safety_alert,
+        verbatim_safety_block=verbatim_safety_block,
         formatted_context="\n".join(context_lines),
         clinical_facts=graph_res.facts_found,
         referenced_images=image_res.images,
