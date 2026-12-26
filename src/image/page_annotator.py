@@ -163,9 +163,21 @@ class PageAnnotator:
                              "Paracetamol_Tong_Quan_Trang_50")]
                 
                 has_od = any(w in q_low for w in ["quá liều", "ngộ độc", "n-acetylcystein", "nac", "độc tính gan"])
-                has_interact = any(w in q_low for w in ["tương tác", "chống chỉ định", "nguy hiểm", "rượu", "warfarin", "chống co giật", "phenobarbital", "phenytoin", "coumarin", "probenecid", "phenothiazin"])
+                has_contra = any(w in q_low for w in ["chống chỉ định", "chong chi dinh", "quá mẫn", "suy gan"])
+                has_interact = any(w in q_low for w in ["tương tác", "tuong tac", "nguy hiểm", "rượu", "warfarin", "chống co giật", "phenobarbital", "phenytoin", "coumarin", "probenecid", "phenothiazin"])
                 
-                if has_od and has_interact:
+                if has_contra and has_interact:
+                    return [
+                        ("duoc_thu_quoc_gia_viet_nam_2022_quyen_2_trungtamthuoc_page_0394.png",
+                         [40, 990, 600, 1110],
+                         "PARACETAMOL — CHỐNG CHỈ ĐỊNH (TRANG 1272)",
+                         "Paracetamol_Chong_Chi_Dinh_Trang_1272"),
+                        ("duoc_thu_quoc_gia_viet_nam_2022_quyen_2_trungtamthuoc_page_0396.png",
+                         [600, 1055, 1215, 1690],
+                         "PARACETAMOL — TƯƠNG TÁC THUỐC (TRANG 1273)",
+                         "Paracetamol_Tuong_Tac_Trang_1273")
+                    ]
+                elif has_od and has_interact:
                     return [
                         ("duoc_thu_quoc_gia_viet_nam_2022_quyen_2_trungtamthuoc_page_0396.png",
                          [600, 1055, 1215, 1690],
