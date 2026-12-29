@@ -311,23 +311,77 @@ class PageAnnotator:
                     badge = f"VÙNG TRÍCH XUẤT: {matched_entity.upper()} - {best_hit.get('topic', 'Dược thư')}"
                     return [(page_name, bbox, badge, matched_entity.capitalize())]
 
-        # 3. Quét từ khóa chuyên môn (loại bỏ stopwords thông dụng để tránh match nhầm)
-        STOPWORDS = {
-            "thuốc", "thuoc", "dùng", "dung", "uống", "uong", "liều", "lieu", "lượng", "luong",
-            "điều", "dieu", "trị", "tri", "bệnh", "benh", "như", "nhu", "thế", "the", "nào", "nao",
-            "cho", "tôi", "toi", "xem", "ảnh", "anh", "trang", "dược", "duoc", "thư", "thu",
-            "quốc", "quoc", "gia", "việt", "viet", "nam", "tác", "tac", "dụng", "dung", "phụ", "phu",
-            "chống", "chong", "chỉ", "chi", "định", "dinh", "tương", "tuong", "tác", "tac", "nguy", "hiểm"
+        # 3. Quét tên hoạt chất tổng quát cho toàn bộ 743 chuyên luận (TUYỆT ĐỐI loại trang bìa/mục lục/quyết định & từ tiếng Việt thường)
+        INDEX_PAGES = {
+            f"duoc_thu_quoc_gia_viet_nam_2022_quyen_1_trungtamthuoc_page_{i:04d}.png" for i in range(1, 36)
         }
-        query_words = [w for w in re.findall(r"\b[a-zA-ZÀ-ỹ0-9\-\_]{3,}\b", q_low) if w not in STOPWORDS]
-        for w in query_words:
-            if w in self.inverted_index:
-                hit = self.inverted_index[w][0]
-                page_name = hit["page"]
-                raw_bbox = hit.get("bbox", [100, 150, 600, 500])
-                bbox = [max(0, raw_bbox[0] - 10), max(0, raw_bbox[1] - 8), raw_bbox[2] + 10, raw_bbox[3] + 8]
-                badge = f"VÙNG TRÍCH XUẤT: {w.upper()} ({hit.get('label', 'Text')})"
-                return [(page_name, bbox, badge, w.capitalize())]
+        # Chỉ nhận ứng viên là danh pháp dược phẩm Latin (không dấu, >= 5 ký tự, chứa ký tự dược hoặc đuôi hoạt chất)
+        viet_non_drug = {
+            "thuoc", "benh", "nhan", "nguoi", "chong", "tuong", "dieu", "luong", "duong",
+            "nhiem", "khuan", "tiet", "nieu", "than", "creatinin", "thanh", "thai", "mang",
+            "phut", "ngay", "tuan", "thang", "trong", "ngoai", "tranh", "dung", "uong",
+            "tiem", "truyen", "hoat", "chat", "biet", "duoc", "quoc", "viet", "trang",
+            "chuyen", "luan", "hien", "tinh", "cap", "man", "nang", "trung", "binh",
+            "suy", "gan", "tim", "phoi", "huyet", "mach", "nao", "xuong", "khop",
+        }
+        raw_ascii_tokens = re.findall(r"\b[a-z]{5,}\b", q_low)
+        # Ưu tiên từ dài nhất (vd: ciprofloxacin trước các từ ngắn)
+        drug_candidates = sorted(
+            {w for w in raw_ascii_tokens if w not in viet_non_drug},
+            key=len,
+            reverse=True,
+        )
+
+        # 3a. Tìm chuyên luận chính thức qua tiêu đề đầu trang (running header) trên toàn bộ 1.828 trang OCR
+        intent_cues = []
+        if any(k in q_low for k in ("liều", "lieu", "suy thận", "suy than", "creatinin", "crcl", "uống", "tiêm")):
+            intent_cues.extend(["liều", "lieu", "suy thận", "suy than", "creatinin", "ml/phút"])
+        if any(k in q_low for k in ("tương tác", "tuong tac", "phối hợp", "dùng chung")):
+            intent_cues.extend(["tương tác", "tuong tac"])
+        if any(k in q_low for k in ("chống chỉ định", "chong chi dinh", "mang thai", "dị ứng")):
+            intent_cues.extend(["chống chỉ định", "chong chi dinh", "mang thai"])
+
+        for cand in drug_candidates:
+            ocr_matches = []
+            for pg, raw_txt in self.ocr_data.items():
+                if pg in INDEX_PAGES:
+                    continue
+                txt = raw_txt if isinstance(raw_txt, str) else str(raw_txt)
+                header_slice = txt[:90].lower()
+                if "phân loại" in header_slice or "phan loai" in header_slice or "mục lục" in header_slice or "danh mục" in header_slice:
+                    continue
+                if cand in header_slice:
+                    body_low = txt.lower()
+                    score = sum(1 for c in intent_cues if c in body_low)
+                    # Trích số trang in thực tế từ running header (vd: "DTQGVN 3 Ciprofloxacin 451" -> 451)
+                    m_book = re.search(r"\b(\d{2,4})\b", txt[:60])
+                    book_pg_hint = m_book.group(1) if m_book else ""
+                    ocr_matches.append((score, pg, book_pg_hint))
+            if ocr_matches:
+                ocr_matches.sort(key=lambda x: (-x[0], x[1]))
+                _, best_pg, book_pg_hint = ocr_matches[0]
+                pg_suffix = f" (TRANG {book_pg_hint})" if book_pg_hint else ""
+                badge = f"CHUYÊN LUẬN {cand.upper()}{pg_suffix}"
+                # Khung bao toàn bộ vùng nội dung chính của trang chuyên luận (bỏ mép header/footer)
+                bbox = [40, 95, 1210, 1690]
+                return [(best_pg, bbox, badge, f"{cand.capitalize()}_Trang_{book_pg_hint or 'DT'}")]
+
+            # 3b. Dự phòng bằng Inverted Index (bắt buộc lọc bỏ INDEX_PAGES và trang mục lục/quyết định)
+            if cand in self.inverted_index:
+                hits = [
+                    h for h in self.inverted_index[cand]
+                    if h.get("page") not in INDEX_PAGES
+                    and "danh mục" not in str(h.get("topic", "")).lower()
+                    and "mục lục" not in str(h.get("topic", "")).lower()
+                    and "quyết định" not in str(h.get("topic", "")).lower()
+                ]
+                if hits:
+                    hit = hits[0]
+                    page_name = hit["page"]
+                    raw_bbox = hit.get("bbox", [40, 100, 1200, 1650])
+                    bbox = [max(0, raw_bbox[0] - 10), max(0, raw_bbox[1] - 8), raw_bbox[2] + 10, raw_bbox[3] + 8]
+                    badge = f"CHUYÊN LUẬN {cand.upper()}"
+                    return [(page_name, bbox, badge, cand.capitalize())]
 
         # 4. NGUYÊN TẮC TRUNG THỰC DỮ LIỆU (Zero-Hallucination Fallback)
         logger.info(f"PageAnnotator: Không tìm thấy chuyên luận Dược thư phù hợp cho: '{query}'")
