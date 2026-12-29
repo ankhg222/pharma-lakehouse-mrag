@@ -1366,6 +1366,10 @@ def retrieve_hybrid_all(req: UnifiedQueryRequest):
     for ent in (graph_res.entities_detected or []):
         if ent:
             target_url_terms.append(ent.lower())
+    # Tự động nhận diện thêm mọi tên hoạt chất có trong từ điển đóng (vd: ciprofloxacin, metformin, cefixime...)
+    for tok in re.findall(r"\b[a-z]{5,}\b", _norm_ascii(effective_query)):
+        if tok in _CLOSED_WORLD_VOCAB and tok not in ("creatinin", "thuoc", "benh"):
+            target_url_terms.append(tok)
     if any(t in target_url_terms for t in ("amoxicillin", "amoxicilin")):
         target_url_terms.extend(["amoxicilin", "amoxicillin", "clamoxyl", "fabamox"])
     if "paracetamol" in target_url_terms:
